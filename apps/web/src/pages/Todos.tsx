@@ -127,7 +127,15 @@ function CategoryDropdown({
   );
 }
 
-function TaskActionsMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+function TaskActionsMenu({
+  onEdit,
+  onDelete,
+  dimmed,
+}: {
+  onEdit: () => void;
+  onDelete: () => void;
+  dimmed?: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -135,7 +143,7 @@ function TaskActionsMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: (
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="theme-muted theme-hover rounded-btn p-1.5"
+        className={`theme-muted theme-hover rounded-btn p-1.5 ${dimmed ? 'opacity-60' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Действия с задачей"
@@ -201,6 +209,8 @@ const toDateInputValue = (iso?: string | null) => {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+const isDimmed = (task: { status: string }) => task.status === 'DONE' || task.status === 'CANCELLED';
 
 export function Todos() {
   const toast = useToast();
@@ -422,11 +432,9 @@ export function Todos() {
           {tasks.map((task: any) => (
             <div
               key={task.id}
-              className={`card relative pr-12 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 py-3 ${
-                task.status === 'DONE' || task.status === 'CANCELLED' ? 'opacity-60' : ''
-              }`}
+              className="card relative pr-12 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 py-3"
             >
-              <div className="flex items-start gap-3 flex-1 min-w-0">
+              <div className={`flex items-start gap-3 flex-1 min-w-0 ${isDimmed(task) ? 'opacity-60' : ''}`}>
                 <label className="flex items-center cursor-pointer pt-0.5 flex-shrink-0">
                   <input
                     type="checkbox"
@@ -459,7 +467,7 @@ export function Todos() {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap ml-8 sm:ml-0">
-                <span className="badge badge-neutral">
+                <span className={`badge badge-neutral ${isDimmed(task) ? 'opacity-60' : ''}`}>
                   {CATEGORY_LABELS[task.category] ?? task.category}
                 </span>
 
@@ -467,7 +475,9 @@ export function Todos() {
                   <button
                     type="button"
                     onClick={() => setStatusMenuId(statusMenuId === task.id ? null : task.id)}
-                    className={`badge cursor-pointer ${STATUS_BADGE[task.status] ?? 'badge-neutral'}`}
+                    className={`badge cursor-pointer ${STATUS_BADGE[task.status] ?? 'badge-neutral'} ${
+                      isDimmed(task) ? 'opacity-60' : ''
+                    }`}
                     title="Изменить статус"
                   >
                     {STATUS_LABELS[task.status] ?? task.status}
@@ -495,7 +505,11 @@ export function Todos() {
                 </div>
               </div>
 
-              <TaskActionsMenu onEdit={() => openEdit(task)} onDelete={() => openDelete(task)} />
+              <TaskActionsMenu
+                onEdit={() => openEdit(task)}
+                onDelete={() => openDelete(task)}
+                dimmed={isDimmed(task)}
+              />
             </div>
           ))}
         </div>

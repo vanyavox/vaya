@@ -73,6 +73,16 @@ export class TasksService {
       orderBy: { createdAt: 'desc' },
     });
 
+    // DONE sinks to the end of the list; just-completed lands at the very
+    // bottom (completedAt asc). Non-DONE keep createdAt desc (stable sort).
+    tasks.sort((a, b) => {
+      const doneA = a.status === 'DONE' ? 1 : 0;
+      const doneB = b.status === 'DONE' ? 1 : 0;
+      if (doneA !== doneB) return doneA - doneB;
+      if (!doneA) return 0;
+      return (a.completedAt ?? a.createdAt).getTime() - (b.completedAt ?? b.createdAt).getTime();
+    });
+
     return tasks.map((t) => this.toDto(t));
   }
 

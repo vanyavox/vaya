@@ -362,7 +362,7 @@ html.dark .tab-pill {
    Bump to 16px on touch devices; desktop keeps the compact 14px.
    !important overrides .input's text-sm and the date/time rule in @layer base. */
 @media (pointer: coarse), (max-width: 1024px) {
-  input, textarea, select {
+  input, textarea, select, .input {
     font-size: 16px !important;
   }
 }

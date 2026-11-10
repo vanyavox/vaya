@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../shared/api-client';
 import { useToast } from '../app/ToastProvider';
 import { useAuth } from '../app/AuthContext';
 import { BooomSheet } from '../app/BooomSheet';
+import { SelectDropdown } from '../shared/SelectDropdown';
 
 function UserAvatar({
   src,
@@ -36,96 +37,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   FINANCE: 'Финансы',
   OTHER: 'Другое',
 };
-
-function CategoryDropdown({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [flip, setFlip] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  const toggle = () => {
-    if (!open && triggerRef.current) {
-      // Flip upward when the panel would overflow the viewport bottom
-      const r = triggerRef.current.getBoundingClientRect();
-      const needed = 240;
-      setFlip(window.innerHeight - r.bottom < needed && r.top > needed);
-    }
-    setOpen((o) => !o);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
-
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        onClick={toggle}
-        className="input flex items-center justify-between gap-2 text-left"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-      >
-        <span className="truncate">{CATEGORY_LABELS[value] ?? value}</span>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          className={`flex-shrink-0 fill-current theme-muted transition-transform ${open ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        >
-          <path d="M2.5 4.5 6 8l3.5-3.5" />
-        </svg>
-      </button>
-      {open && (
-        <ul
-          role="listbox"
-          className={`absolute z-30 w-full rounded-card border theme-border theme-surface shadow-lg py-1 max-h-56 overflow-y-auto ${
-            flip ? 'bottom-full mb-1' : 'top-full mt-1'
-          }`}
-        >
-          {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
-            <li key={k}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={value === k}
-                onClick={() => {
-                  onChange(k);
-                  setOpen(false);
-                }}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                  value === k ? 'bg-primary/10 text-primary font-medium' : 'theme-hover'
-                }`}
-              >
-                {v}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 function TaskActionsMenu({
   onEdit,
@@ -570,7 +481,7 @@ export function Todos() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Категория</label>
-            <CategoryDropdown value={category} onChange={setCategory} />
+            <SelectDropdown options={CATEGORY_LABELS} value={category} onChange={setCategory} />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Срок</label>
@@ -648,7 +559,7 @@ export function Todos() {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Категория</label>
-                <CategoryDropdown value={category} onChange={setCategory} />
+                <SelectDropdown options={CATEGORY_LABELS} value={category} onChange={setCategory} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Срок</label>

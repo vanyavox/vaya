@@ -5,6 +5,7 @@ import { api } from '../shared/api-client';
 import { useConfirm } from '../app/ConfirmProvider';
 import { useToast } from '../app/ToastProvider';
 import { BooomSheet } from '../app/BooomSheet';
+import { SelectDropdown } from '../shared/SelectDropdown';
 
 const STATUS_LABELS: Record<string, { label: string; class: string }> = {
   AVAILABLE: { label: 'Доступно', class: 'badge-success' },
@@ -279,11 +280,7 @@ export function WishlistDetail() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Приоритет</label>
-            <select className="input" value={editPriority} onChange={(e) => setEditPriority(e.target.value)}>
-              <option value="LOW">Низкий</option>
-              <option value="MEDIUM">Средний</option>
-              <option value="HIGH">Высокий</option>
-            </select>
+            <SelectDropdown options={PRIORITY_LABELS} value={editPriority} onChange={setEditPriority} />
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => setEditingWishId(null)} className="btn-secondary flex-1">
@@ -314,11 +311,7 @@ export function WishlistDetail() {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Приоритет</label>
-                <select className="input" value={editPriority} onChange={(e) => setEditPriority(e.target.value)}>
-                  <option value="LOW">Низкий</option>
-                  <option value="MEDIUM">Средний</option>
-                  <option value="HIGH">Высокий</option>
-                </select>
+                <SelectDropdown options={PRIORITY_LABELS} value={editPriority} onChange={setEditPriority} />
               </div>
               <div className="flex gap-3">
                 <button type="button" onClick={() => setEditingWishId(null)} className="btn-secondary flex-1">
@@ -351,11 +344,7 @@ export function WishlistDetail() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Приоритет</label>
-            <select className="input" value={wishPriority} onChange={(e) => setWishPriority(e.target.value)}>
-              <option value="LOW">Низкий</option>
-              <option value="MEDIUM">Средний</option>
-              <option value="HIGH">Высокий</option>
-            </select>
+            <SelectDropdown options={PRIORITY_LABELS} value={wishPriority} onChange={setWishPriority} />
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => setShowWishForm(false)} className="btn-secondary flex-1">
@@ -386,11 +375,7 @@ export function WishlistDetail() {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Приоритет</label>
-                <select className="input" value={wishPriority} onChange={(e) => setWishPriority(e.target.value)}>
-                  <option value="LOW">Низкий</option>
-                  <option value="MEDIUM">Средний</option>
-                  <option value="HIGH">Высокий</option>
-                </select>
+                <SelectDropdown options={PRIORITY_LABELS} value={wishPriority} onChange={setWishPriority} />
               </div>
               <div className="flex gap-3">
                 <button type="button" onClick={() => setShowWishForm(false)} className="btn-secondary flex-1">

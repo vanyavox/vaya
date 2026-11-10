@@ -70,7 +70,7 @@ export class TasksService {
 
     const tasks = await this.prisma.task.findMany({
       where,
-      orderBy: [{ status: 'asc' }, { dueDate: 'asc' }, { priority: 'desc' }],
+      orderBy: { createdAt: 'desc' },
     });
 
     return tasks.map((t) => this.toDto(t));

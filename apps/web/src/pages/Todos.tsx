@@ -458,7 +458,7 @@ export function Todos() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap ml-8 sm:ml-0">
                 <span className="badge badge-neutral">
                   {CATEGORY_LABELS[task.category] ?? task.category}
                 </span>

@@ -357,3 +357,12 @@ html.dark .tab-pill {
     0 4px 16px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+
+/* iOS Safari auto-zooms on focus when a form control's font-size < 16px.
+   Bump to 16px on touch devices; desktop keeps the compact 14px.
+   !important overrides .input's text-sm and the date/time rule in @layer base. */
+@media (pointer: coarse), (max-width: 1024px) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}

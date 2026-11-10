@@ -243,6 +243,11 @@
   color: var(--t-text);
 }
 
+/* Danger text (menu items). The :hover rule must follow .theme-hover:hover
+   so the red color survives the shared hover state (equal specificity). */
+.text-danger { color: #e17055; }
+.text-danger:hover { color: #e17055; }
+
 /* Sidebar nav link */
 .nav-item {
   display: flex;

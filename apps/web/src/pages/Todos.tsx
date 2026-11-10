@@ -127,6 +127,61 @@ function CategoryDropdown({
   );
 }
 
+function TaskActionsMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="absolute top-2 right-2 z-10">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="theme-muted theme-hover rounded-btn p-1.5"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Действия с задачей"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <circle cx="8" cy="3" r="1.5" />
+          <circle cx="8" cy="8" r="1.5" />
+          <circle cx="8" cy="13" r="1.5" />
+        </svg>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div
+            role="menu"
+            className="absolute right-0 top-full mt-1 z-20 theme-surface border theme-border rounded-btn shadow-lg py-1 min-w-[160px]"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onEdit();
+              }}
+              className="w-full text-left px-3 py-2 text-sm theme-hover"
+            >
+              Редактировать
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onDelete();
+              }}
+              className="w-full text-left px-3 py-2 text-sm text-danger theme-hover"
+            >
+              Удалить
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 const STATUS_LABELS: Record<string, string> = {
   TODO: 'Ожидает',
   IN_PROGRESS: 'В работе',
@@ -139,6 +194,12 @@ const STATUS_BADGE: Record<string, string> = {
   IN_PROGRESS: 'badge-primary',
   DONE: 'badge-success',
   CANCELLED: 'badge-neutral',
+};
+
+const toDateInputValue = (iso?: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 export function Todos() {
@@ -156,6 +217,7 @@ export function Todos() {
   const [assigneeChoice, setAssigneeChoice] = useState<'me' | 'partner' | 'both'>('me');
   const [statusMenuId, setStatusMenuId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const updateParam = (key: string, value: string, dropValue = 'all') => {
     const next = new URLSearchParams(searchParams);
@@ -187,25 +249,54 @@ export function Todos() {
     queryClient.invalidateQueries({ queryKey: ['tasks'] });
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreate = () => {
+    setStatusMenuId(null);
+    setEditingId(null);
+    setTitle('');
+    setCategory('OTHER');
+    setDueDate('');
+    setAssigneeChoice('me');
+    setShowForm(true);
+  };
+
+  const openEdit = (task: any) => {
+    setStatusMenuId(null);
+    setEditingId(task.id);
+    setTitle(task.title);
+    setCategory(task.category ?? 'OTHER');
+    setDueDate(toDateInputValue(task.dueDate));
+    setAssigneeChoice(task.assigneeId === user?.id ? 'me' : task.assigneeId ? 'partner' : 'both');
+    setShowForm(true);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      let assigneeId: string | undefined;
-      if (assigneeChoice === 'me') assigneeId = user?.id;
-      else if (assigneeChoice === 'partner') assigneeId = partner?.userId;
-      else assigneeId = undefined; // both → unassigned
+      const assigneeId =
+        assigneeChoice === 'me' ? user?.id : assigneeChoice === 'partner' ? partner?.userId : undefined;
 
-      await api.post('/tasks', {
-        title,
-        category,
-        assigneeId,
-        dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
-      });
+      if (editingId) {
+        await api.patch(`/tasks/${editingId}`, {
+          title,
+          category,
+          assigneeId: assigneeId ?? null,
+          dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+        });
+      } else {
+        await api.post('/tasks', {
+          title,
+          category,
+          assigneeId,
+          dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
+        });
+      }
       invalidate();
-      setShowForm(false);
-      setTitle('');
-      setDueDate('');
-      setAssigneeChoice('me');
+      closeForm();
     } catch (err: any) {
       toast(err.message ?? 'Ошибка');
     }
@@ -276,7 +367,7 @@ export function Todos() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl sm:text-2xl font-bold">Дела</h1>
-        <button onClick={() => setShowForm(true)} className="btn-primary text-sm sm:text-base">
+        <button onClick={openCreate} className="btn-primary text-sm sm:text-base">
           + Новая задача
         </button>
       </div>
@@ -331,7 +422,7 @@ export function Todos() {
           {tasks.map((task: any) => (
             <div
               key={task.id}
-              className={`card flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 py-3 ${
+              className={`card relative pr-12 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 py-3 ${
                 task.status === 'DONE' || task.status === 'CANCELLED' ? 'opacity-60' : ''
               }`}
             >
@@ -402,17 +493,9 @@ export function Todos() {
                     </>
                   )}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => openDelete(task)}
-                  className="text-danger opacity-70 hover:opacity-100 text-lg leading-none px-1 ml-auto"
-                  title="Удалить задачу"
-                  aria-label="Удалить задачу"
-                >
-                  ✕
-                </button>
               </div>
+
+              <TaskActionsMenu onEdit={() => openEdit(task)} onDelete={() => openDelete(task)} />
             </div>
           ))}
         </div>
@@ -423,9 +506,9 @@ export function Todos() {
       )}
 
       {/* Create form: BottomSheet on mobile, modal on desktop */}
-      <BooomSheet open={showForm} onClose={() => setShowForm(false)}>
-        <h2 className="text-lg font-semibold mb-4">Новая задача</h2>
-        <form onSubmit={handleCreate} className="space-y-4">
+      <BooomSheet open={showForm} onClose={closeForm}>
+        <h2 className="text-lg font-semibold mb-4">{editingId ? 'Редактировать задачу' : 'Новая задача'}</h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1">Название</label>
             <input type="text" className="input" value={title} onChange={(e) => setTitle(e.target.value)} required />
@@ -487,11 +570,11 @@ export function Todos() {
             </div>
           </div>
           <div className="flex gap-3">
-            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary flex-1">
+            <button type="button" onClick={closeForm} className="btn-secondary flex-1">
               Отмена
             </button>
             <button type="submit" className="btn-primary flex-1">
-              Создать
+              {editingId ? 'Сохранить' : 'Создать'}
             </button>
           </div>
         </form>
@@ -499,11 +582,11 @@ export function Todos() {
       {showForm && (
         <div
           className="hidden lg:flex fixed inset-0 overlay items-center justify-center z-50"
-          onClick={() => setShowForm(false)}
+          onClick={closeForm}
         >
           <div className="theme-surface rounded-card p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-lg font-semibold mb-4">Новая задача</h2>
-            <form onSubmit={handleCreate} className="space-y-4">
+            <h2 className="text-lg font-semibold mb-4">{editingId ? 'Редактировать задачу' : 'Новая задача'}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Название</label>
                 <input type="text" className="input" value={title} onChange={(e) => setTitle(e.target.value)} required />
@@ -565,11 +648,11 @@ export function Todos() {
                 </div>
               </div>
               <div className="flex gap-3">
-                <button type="button" onClick={() => setShowForm(false)} className="btn-secondary flex-1">
+                <button type="button" onClick={closeForm} className="btn-secondary flex-1">
                   Отмена
                 </button>
                 <button type="submit" className="btn-primary flex-1">
-                  Создать
+                  {editingId ? 'Сохранить' : 'Создать'}
                 </button>
               </div>
             </form>

@@ -4,6 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../shared/api-client';
 import { useToast } from '../app/ToastProvider';
 import { BooomSheet } from '../app/BooomSheet';
+import { SelectDropdown } from '../shared/SelectDropdown';
+
+const VISIBILITY_LABELS: Record<string, string> = {
+  PERSONAL: 'Личный — что хочу я',
+  SHARED: 'Общий — что нужно нам',
+};
 
 export function Wishlists() {
   const toast = useToast();
@@ -85,14 +91,11 @@ export function Wishlists() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Тип</label>
-            <select
-              className="input"
+            <SelectDropdown
+              options={VISIBILITY_LABELS}
               value={visibility}
-              onChange={(e) => setVisibility(e.target.value as any)}
-            >
-              <option value="PERSONAL">Личный — что хочу я</option>
-              <option value="SHARED">Общий — что нужно нам</option>
-            </select>
+              onChange={(v) => setVisibility(v as 'PERSONAL' | 'SHARED')}
+            />
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary flex-1">
@@ -133,14 +136,11 @@ export function Wishlists() {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Тип</label>
-                <select
-                  className="input"
+                <SelectDropdown
+                  options={VISIBILITY_LABELS}
                   value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as any)}
-                >
-                  <option value="PERSONAL">Личный — что хочу я</option>
-                  <option value="SHARED">Общий — что нужно нам</option>
-                </select>
+                  onChange={(v) => setVisibility(v as 'PERSONAL' | 'SHARED')}
+                />
               </div>
               <div className="flex gap-3">
                 <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary flex-1">

@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* One height for toolbar controls (inputs, selects, filter pills) so they line up.
+   2.375rem = .input's own box: py-2 + text-sm line + 1px border. */
+:root {
+  --control-h: 2.375rem;
+}
+
 @layer base {
   html {
     color-scheme: light;
@@ -32,8 +38,8 @@
     min-width: 0 !important;
     max-width: 100%;
     width: 100% !important;
-    height: 2.5rem;
-    min-height: 2.5rem;
+    height: var(--control-h);
+    min-height: var(--control-h);
     -webkit-appearance: none;
     appearance: none;
     font-size: 0.875rem;
@@ -123,6 +129,7 @@
     border: 1px solid var(--t-border);
     background-color: var(--t-input-bg);
     color: var(--t-text);
+    min-height: var(--control-h);
   }
   select.input {
     appearance: none;
@@ -291,11 +298,13 @@
   border: 1px solid var(--t-border);
   border-radius: 10px;
   padding: 3px;
+  height: var(--control-h);
 }
 .view-switch button {
   border-radius: 8px;
-  font-size: 13px;
-  padding: 0.375rem 0.875rem;
+  font-size: 0.875rem;
+  padding: 0 0.875rem;
+  height: 100%;
   color: var(--t-muted);
 }
 .view-switch button.active {
@@ -304,10 +313,11 @@
   font-weight: 500;
 }
 .filter-pill {
-  height: 2rem;
+  height: var(--control-h);
   padding: 0 0.875rem;
   border-radius: 9999px;
-  font-size: 13px;
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 .filter-pill.active {
   background-color: #6c5ce7;
@@ -319,12 +329,8 @@
   border: 1px solid var(--t-border);
   color: var(--t-muted);
 }
-
-/* Compact controls on small screens (calendar toolbar) */
-@media (max-width: 640px) {
-  .view-switch { padding: 2px; }
-  .view-switch button { font-size: 12px; padding: 0.25rem 0.5rem; }
-  .filter-pill { height: 1.75rem; padding: 0 0.55rem; font-size: 12px; }
+.filter-pill.idle:hover {
+  background-color: var(--t-hover);
 }
 
 /* Hover states for clickable elements */
@@ -456,11 +462,42 @@ html.dark .tab-pill {
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-/* iOS Safari auto-zooms on focus when a form control's font-size < 16px.
-   Bump to 16px on touch devices; desktop keeps the compact 14px.
-   !important overrides .input's text-sm and the date/time rule in @layer base. */
+/* Mobile & touch: compact controls. Form text stays 16px — iOS Safari auto-zooms
+   on focus below that (!important overrides .input's text-sm and the date/time
+   rule in @layer base). Tighter vertical padding keeps 16px text in the shorter box. */
 @media (pointer: coarse), (max-width: 1024px) {
+  :root {
+    --control-h: 2rem;
+  }
+
   input, textarea, select, .input {
     font-size: 16px !important;
+  }
+
+  input, select, .input:not(textarea) {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .view-switch {
+    padding: 2px;
+  }
+  .view-switch button {
+    font-size: 0.75rem;
+    padding: 0 0.5rem;
+  }
+
+  .filter-pill {
+    font-size: 0.75rem;
+    padding: 0 0.625rem;
+  }
+
+  /* Compact vertical rhythm — less empty space on small screens */
+  .card {
+    padding: 0.75rem 0.875rem;
+  }
+  .card.border-dashed {
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
   }
 }

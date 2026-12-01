@@ -286,16 +286,16 @@ export function Todos() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-3 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-bold">Дела</h1>
         <button onClick={openCreate} className="btn-primary text-sm sm:text-base">
           + Новая задача
         </button>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <div className="flex gap-1">
+      {/* Filters: search + status first on mobile, assignee pills below */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-3 sm:mb-6">
+        <div className="flex gap-1 sm:gap-2 order-2 sm:order-1">
           {[
             { value: 'all', label: 'Все' },
             { value: 'me', label: 'Мои' },
@@ -305,34 +305,35 @@ export function Todos() {
             <button
               key={s.value}
               onClick={() => updateParam('assignee', s.value)}
-              className={`px-3 py-1.5 rounded-btn text-sm ${
-                assignee === s.value ? 'bg-primary text-white' : 'theme-surface border theme-border theme-muted'
-              }`}
+              className={`filter-pill ${assignee === s.value ? 'active' : 'idle'}`}
             >
               {s.label}
             </button>
           ))}
         </div>
 
-        <select
-          className="input w-auto"
-          value={status}
-          onChange={(e) => updateParam('status', e.target.value)}
-        >
-          <option value="all">Все статусы</option>
-          <option value="TODO">Ожидает</option>
-          <option value="IN_PROGRESS">В работе</option>
-          <option value="DONE">Выполнено</option>
-          <option value="CANCELLED">Отменено</option>
-        </select>
+        {/* Search + status share one line even on narrow screens */}
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-1 order-1 sm:order-2">
+          <input
+            type="text"
+            className="input w-auto flex-1 min-w-0"
+            placeholder="Поиск..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
 
-        <input
-          type="text"
-          className="input w-auto flex-1 min-w-[200px]"
-          placeholder="Поиск..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+          <select
+            className="input w-auto"
+            value={status}
+            onChange={(e) => updateParam('status', e.target.value)}
+          >
+            <option value="all">Все статусы</option>
+            <option value="TODO">Ожидает</option>
+            <option value="IN_PROGRESS">В работе</option>
+            <option value="DONE">Выполнено</option>
+            <option value="CANCELLED">Отменено</option>
+          </select>
+        </div>
       </div>
 
       {/* Task list */}
@@ -425,7 +426,7 @@ export function Todos() {
           ))}
         </div>
       ) : (
-        <div className="card border-dashed text-center py-12">
+        <div className="card border-dashed text-center py-8 sm:py-12">
           <p className="theme-muted">Задач нет</p>
         </div>
       )}

@@ -44,7 +44,7 @@ export function CalendarFeed({ embedded = false }: { embedded?: boolean } = {}) 
       {!embedded ? (
         <>
           <h1 className="text-xl sm:text-2xl font-bold mb-2">Подписка на календарь</h1>
-          <p className="theme-muted mb-8">
+          <p className="theme-muted mb-4 sm:mb-8">
             Добавьте календарь Vaya в Apple Calendar, чтобы видеть события на всех устройствах
           </p>
         </>
@@ -55,7 +55,7 @@ export function CalendarFeed({ embedded = false }: { embedded?: boolean } = {}) 
       )}
 
       {message && (
-        <div className="mb-6 p-3 rounded-btn bg-primary/10 text-primary text-sm">{message}</div>
+        <div className="mb-3 sm:mb-6 p-3 rounded-btn bg-primary/10 text-primary text-sm">{message}</div>
       )}
 
       <div className="max-w-2xl space-y-6">

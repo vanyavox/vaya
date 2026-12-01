@@ -103,7 +103,7 @@ export function Dashboard() {
   return (
     <div>
       {/* Greeting */}
-      <div className="mb-8">
+      <div className="mb-4 sm:mb-8">
         <h1 className="text-2xl font-bold">
           {greeting}, {user?.name} 👋
         </h1>
@@ -113,7 +113,7 @@ export function Dashboard() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-3 sm:mb-8">
         <Link to="/app/calendar" className="card theme-hover block">
           <div className="theme-muted text-xs sm:text-sm">События сегодня</div>
           <div className="text-2xl sm:text-3xl font-bold">{events?.length ?? 0}</div>
@@ -132,11 +132,11 @@ export function Dashboard() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-6">
         {/* Today events */}
         <div className="lg:col-span-2">
           <div className="card">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-2 sm:mb-4">
               <h2 className="text-lg font-semibold">Сегодня</h2>
               <Link to="/app/calendar" className="text-primary text-sm hover:underline">
                 Календарь →
@@ -168,8 +168,8 @@ export function Dashboard() {
           </div>
 
           {/* Countdown to upcoming events */}
-          <div className="card mt-6">
-            <div className="flex items-center justify-between mb-4">
+          <div className="card mt-3 sm:mt-6">
+            <div className="flex items-center justify-between mb-2 sm:mb-4">
               <h2 className="text-lg font-semibold">Обратный отсчёт</h2>
               <Link to="/app/calendar" className="text-primary text-sm hover:underline">
                 Календарь →
@@ -227,8 +227,8 @@ export function Dashboard() {
           </div>
 
           {/* Tasks summary */}
-          <div className="card mt-6">
-            <div className="flex items-center justify-between mb-4">
+          <div className="card mt-3 sm:mt-6">
+            <div className="flex items-center justify-between mb-2 sm:mb-4">
               <h2 className="text-lg font-semibold">Дела</h2>
               <Link to="/app/todos" className="text-primary text-sm hover:underline">
                 Все дела →
@@ -283,7 +283,7 @@ export function Dashboard() {
           </div>
 
           {/* Quick links */}
-          <div className="card mt-6">
+          <div className="card mt-3 sm:mt-6">
             <h2 className="text-lg font-semibold mb-3">Быстрые ссылки</h2>
             <div className="space-y-2">
               <Link to="/app/wishes" className="quick-link">

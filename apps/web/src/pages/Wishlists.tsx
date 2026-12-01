@@ -40,7 +40,7 @@ export function Wishlists() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-3 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-bold">Мои желания</h1>
         <button onClick={() => setShowCreate(true)} className="btn-primary text-sm sm:text-base">
           + Новый список
@@ -48,24 +48,17 @@ export function Wishlists() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-1 sm:gap-2 mb-3 sm:mb-6">
         {(['all', 'mine', 'personal', 'shared'] as const).map((s) => (
           <button
             key={s}
             onClick={() => setScope(s)}
-            className={`px-4 py-2 rounded-btn text-sm font-medium transition-colors ${
-              scope === s
-                ? 'bg-primary text-white'
-                : 'theme-surface border theme-border theme-muted theme-hover'
-            }`}
+            className={`filter-pill ${scope === s ? 'active' : 'idle'}`}
           >
             {s === 'all' ? 'Все' : s === 'mine' ? 'Мои' : s === 'personal' ? 'Личные' : 'Общие'}
           </button>
         ))}
       </div>
-      <p className="text-xs theme-muted mb-4">
-        Личные — что хочет партнёр. Мои — что хочу я. Общие — нужное паре.
-      </p>
       {/* Create: BottomSheet on mobile, modal on desktop */}
       <BooomSheet open={showCreate} onClose={() => setShowCreate(false)}>
         <h2 className="text-lg font-semibold mb-4">Новый список желаний</h2>
@@ -159,7 +152,7 @@ export function Wishlists() {
       {isLoading ? (
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       ) : wishlists?.length ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
           {wishlists.map((w: any) => (
             <Link
               key={w.id}
@@ -194,7 +187,7 @@ export function Wishlists() {
           ))}
         </div>
       ) : (
-        <div className="card border-dashed text-center py-12">
+        <div className="card border-dashed text-center py-8 sm:py-12">
           <p className="theme-muted mb-4">Создайте первый список желаний</p>
           <button onClick={() => setShowCreate(true)} className="btn-primary text-sm sm:text-base">
             + Новый список

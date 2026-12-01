@@ -75,7 +75,7 @@ export function Settings() {
     // left by the mobile header + page padding + bottom tabs (p-6 at sm+, none at lg).
     // Keep in sync with AppLayout's <main> pb (6rem + env(safe-area-inset-bottom)).
     <div className="max-h-[calc(100dvh-193px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[calc(100dvh-209px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] lg:max-h-[calc(100dvh-3rem)] overflow-y-auto">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-3 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-bold">Настройки</h1>
       </div>
 

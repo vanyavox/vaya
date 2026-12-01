@@ -821,7 +821,7 @@ export function Calendar() {
     <div>
       {/* Sticky on mobile so +Событие stays reachable while scrolling days */}
       <div
-        className="sticky z-40 -mx-4 px-4 pt-2 pb-2 mb-2 sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:static sm:mb-0"
+        className="sticky z-40 -mx-4 px-4 pt-2 pb-2 sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:static"
         style={{ top: 0, backgroundColor: 'var(--t-bg)' }}
       >
       <div className="flex items-center justify-between gap-2 mb-2 sm:mb-4 lg:mb-6">
@@ -832,7 +832,7 @@ export function Calendar() {
       </div>
 
       {/* Controls: period nav · view switcher · filters · primary action */}
-      <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4 flex-wrap">
+      <div className="flex items-center gap-2 sm:gap-4 mb-0 sm:mb-4 flex-wrap">
         {/* Period nav: arrows at screen edges on mobile, centered group on desktop */}
         <div className="order-1 sm:order-2 w-full sm:w-auto sm:flex-1 flex items-center gap-2 sm:gap-6 justify-between sm:justify-center">
           <button
@@ -1254,7 +1254,7 @@ export function Calendar() {
               );
             })
           ) : (
-            <div className="card text-center py-8 theme-muted">Событий нет</div>
+            <div className="card text-center py-6 sm:py-8 theme-muted">Событий нет</div>
           )}
         </div>
       )}

@@ -70,14 +70,14 @@ export function Profile() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-3 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-bold">
           {isSelf ? 'Профиль' : `Профиль · ${user?.name ?? ''}`}
         </h1>
       </div>
 
       <div className="card max-w-2xl">
-        <div className="flex items-center gap-4 mb-6">
+        <div className="flex items-center gap-4 mb-3 sm:mb-6">
           <label className={`relative ${isSelf ? 'cursor-pointer' : ''}`}>
             {user?.avatarUrl ? (
               <img
@@ -161,7 +161,7 @@ export function Profile() {
       </div>
 
       {isSelf && (
-        <div className="card mt-6 max-w-2xl border-danger/30">
+        <div className="card mt-3 sm:mt-6 max-w-2xl border-danger/30">
           <h3 className="font-semibold mb-3">Выход из аккаунта</h3>
           <p className="theme-muted text-sm mb-3">Вы выйдете из аккаунта на этом устройстве</p>
           <button onClick={logout} className="btn-danger">

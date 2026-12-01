@@ -135,7 +135,7 @@ export function WishlistDetail() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 text-sm theme-muted mb-4">
+      <div className="flex items-center gap-2 text-sm theme-muted mb-2 sm:mb-4">
         <button onClick={() => navigate('/app/wishes')} className="hover:underline">
           Мои желания
         </button>
@@ -143,7 +143,7 @@ export function WishlistDetail() {
         <span>{wishlist.title}</span>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 mb-4 sm:mb-8">
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <h1 className="text-2xl font-bold break-words">{wishlist.title}</h1>
@@ -257,7 +257,7 @@ export function WishlistDetail() {
           ))}
         </div>
       ) : (
-        <div className="card border-dashed text-center py-12">
+        <div className="card border-dashed text-center py-8 sm:py-12">
           <p className="theme-muted mb-4">Добавьте первое желание</p>
         </div>
       )}

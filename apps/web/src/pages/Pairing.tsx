@@ -67,10 +67,10 @@ export function Pairing() {
 
   return (
     <div>
-      <h1 className="text-xl sm:text-2xl font-bold mb-8">Связка пары</h1>
+      <h1 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-8">Связка пары</h1>
 
       {message && (
-        <div className="mb-6 p-3 rounded-btn bg-primary/10 text-primary text-sm">{message}</div>
+        <div className="mb-3 sm:mb-6 p-3 rounded-btn bg-primary/10 text-primary text-sm">{message}</div>
       )}
 
       {couple?.members?.length === 2 ? (
@@ -103,7 +103,7 @@ export function Pairing() {
           </div>
 
           {couple.inviteCode && (
-            <div className="card mt-6">
+            <div className="card mt-3 sm:mt-6">
               <h3 className="font-semibold mb-3">Код приглашения</h3>
               <div className="flex items-center gap-3">
                 <code className="flex-1 p-3 theme-bg rounded-btn font-mono text-xl tracking-widest text-center">

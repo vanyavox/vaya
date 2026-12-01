@@ -448,16 +448,16 @@ export function Books() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-3 sm:mb-6">
         <h1 className="text-xl sm:text-2xl font-bold">Библиотека</h1>
         <button onClick={openCreate} className="btn-primary text-sm sm:text-base">
           + Новая книга
         </button>
       </div>
 
-      {/* Filters: status + search + sort */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <div className="flex gap-1">
+      {/* Filters: search + sort on top (mobile), status pills below */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-3 sm:mb-6">
+        <div className="flex gap-1 sm:gap-2 order-2 sm:order-1">
           {[
             { value: 'all' as const, label: 'Все' },
             { value: 'UNREAD' as const, label: 'Не прочитана' },
@@ -469,11 +469,7 @@ export function Books() {
                 setStatusFilter(s.value);
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-btn text-sm ${
-                statusFilter === s.value
-                  ? 'bg-primary text-white'
-                  : 'theme-surface border theme-border theme-muted'
-              }`}
+              className={`filter-pill ${statusFilter === s.value ? 'active' : 'idle'}`}
             >
               {s.label}
             </button>
@@ -482,7 +478,7 @@ export function Books() {
 
         <input
           type="text"
-          className="input w-auto flex-1 min-w-[180px]"
+          className="input w-auto flex-1 min-w-[180px] order-1 sm:order-2"
           placeholder="Поиск по названию..."
           value={search}
           onChange={(e) => {
@@ -497,28 +493,11 @@ export function Books() {
             setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
             setPage(1);
           }}
-          className="btn-secondary text-sm"
+          className="btn-secondary text-base sm:text-sm h-[var(--control-h)] px-3 !py-0 order-1 sm:order-2"
           title="Сортировка по алфавиту"
         >
           А–Я {sortDir === 'asc' ? '↑' : '↓'}
         </button>
-
-        <select
-          className="input w-auto"
-          value={perPage}
-          onChange={(e) => {
-            setPerPage(Number(e.target.value));
-            setPage(1);
-          }}
-          title="Книг на странице"
-          aria-label="Книг на странице"
-        >
-          {PER_PAGE_OPTIONS.map((n) => (
-            <option key={n} value={n}>
-              {n} на стр.
-            </option>
-          ))}
-        </select>
       </div>
 
       {/* Book list */}
@@ -526,9 +505,9 @@ export function Books() {
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       ) : books.length ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
             {books.map((book: any) => (
-              <div key={book.id} className="card flex flex-col min-h-[190px]">
+              <div key={book.id} className="card flex flex-col sm:min-h-[190px]">
                 <div className="flex items-start justify-between gap-2 mb-1">
                   <h3 className="font-semibold line-clamp-2 flex-1">{book.title}</h3>
                   <button
@@ -583,11 +562,29 @@ export function Books() {
           </div>
 
           {/* Pagination */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-6">
-            <div className="text-sm theme-muted">
-              {total} {pluralRu(total, ['книга', 'книги', 'книг'])} · стр. {page} из {totalPages}
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-3 sm:mt-6">
+            <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+              <div className="text-sm theme-muted">
+                {total} {pluralRu(total, ['книга', 'книги', 'книг'])} · стр. {page} из {totalPages}
+              </div>
+              <select
+                className="input w-auto"
+                value={perPage}
+                onChange={(e) => {
+                  setPerPage(Number(e.target.value));
+                  setPage(1);
+                }}
+                title="Книг на странице"
+                aria-label="Книг на странице"
+              >
+                {PER_PAGE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n} на стр.
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 ml-auto">
               <button
                 type="button"
                 onClick={() => setPage(Math.max(1, page - 1))}
@@ -630,7 +627,7 @@ export function Books() {
           </div>
         </>
       ) : (
-        <div className="card border-dashed text-center py-12">
+        <div className="card border-dashed text-center py-8 sm:py-12">
           <p className="theme-muted mb-4">
             {search || statusFilter !== 'all'
               ? 'Книги не найдены'

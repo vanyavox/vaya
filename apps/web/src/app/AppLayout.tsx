@@ -118,7 +118,7 @@ export function AppLayout() {
       )}
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-60 theme-surface border-r theme-border flex-col flex-shrink-0 overflow-hidden">
+      <aside className="hidden lg:flex w-60 theme-surface border-r theme-border flex-col flex-shrink-0 overflow-hidden lg:sticky lg:top-0 lg:h-dvh lg:self-start">
         <div className="p-4 shrink-0">
           <NavLink to="/app" className="text-xl font-bold text-primary">
             V&Y

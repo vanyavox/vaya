@@ -298,6 +298,27 @@ export function Calendar() {
       api.get<any[]>(`/calendar/day-backgrounds?from=${bgFromKey}&to=${bgToKey}`),
   });
 
+  // Day background of the edited event's start date (replace/delete in the edit form)
+  const editDayBgKey = (() => {
+    if (!draft) return null;
+    const d = new Date(draft.startsAt);
+    return localDayKey(d.getFullYear(), d.getMonth(), d.getDate());
+  })();
+  const editDayBgToKey = (() => {
+    if (!draft) return null;
+    const d = new Date(draft.startsAt);
+    const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    return localDayKey(n.getFullYear(), n.getMonth(), n.getDate());
+  })();
+
+  const { data: editDayBgList } = useQuery({
+    enabled: !!editDayBgKey && !!editDayBgToKey,
+    queryKey: ['day-backgrounds', 'edit', editDayBgKey],
+    queryFn: () =>
+      api.get<any[]>(`/calendar/day-backgrounds?from=${editDayBgKey}&to=${editDayBgToKey}`),
+  });
+  const editDayBg = editDayBgList?.[0] ?? null;
+
   const selected = selectedId
     ? events?.find((e: any) => e.id === selectedId) ?? null
     : null;
@@ -429,6 +450,40 @@ export function Calendar() {
       await queryClient.invalidateQueries({ queryKey: ['events'] });
     } catch (err: any) {
       toast(err.message ?? 'Не удалось удалить файл');
+    }
+  };
+
+  const handleReplaceDayBg = async (file: File) => {
+    if (!selected || !editDayBgKey) return;
+    if (file.size > DAY_BG_MAX_SIZE) {
+      toast('Картинка больше 10 МБ');
+      return;
+    }
+    try {
+      await api.upload('/calendar/day-backgrounds', file, {
+        date: editDayBgKey,
+        eventId: selected.id,
+      });
+      queryClient.invalidateQueries({ queryKey: ['day-backgrounds'] });
+    } catch (err: any) {
+      toast(err.message ?? 'Не удалось установить фон дня');
+    }
+  };
+
+  const handleDeleteDayBg = async () => {
+    if (!editDayBg) return;
+    const ok = await confirm({
+      title: 'Удалить фон дня?',
+      message: 'Картинка будет убрана с этого дня.',
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/calendar/day-backgrounds/${editDayBg.id}`);
+      queryClient.invalidateQueries({ queryKey: ['day-backgrounds'] });
+    } catch (err: any) {
+      toast(err.message ?? 'Не удалось удалить фон дня');
     }
   };
 
@@ -757,6 +812,55 @@ export function Calendar() {
               />
               <span className="text-sm">Отображать обратный отсчёт</span>
             </label>
+            <div>
+              <div className="text-sm font-medium mb-1">Фон дня</div>
+              {editDayBg ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-sm theme-bg rounded-btn px-2 py-1.5">
+                    <img
+                      src={editDayBg.url}
+                      alt=""
+                      className="w-12 h-8 object-cover rounded flex-shrink-0"
+                    />
+                    <span className="flex-1 min-w-0 truncate">{editDayBg.originalName}</span>
+                    <span className="text-xs theme-muted flex-shrink-0">{formatFileSize(editDayBg.size)}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <label className="btn-secondary text-sm cursor-pointer inline-flex items-center">
+                      Заменить
+                      <input
+                        type="file"
+                        accept={DAY_BG_ACCEPT}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleReplaceDayBg(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <button type="button" onClick={handleDeleteDayBg} className="btn-secondary text-sm text-danger">
+                      Удалить
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label className="btn-secondary text-sm cursor-pointer inline-flex items-center">
+                  + Картинка на день
+                  <input
+                    type="file"
+                    accept={DAY_BG_ACCEPT}
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleReplaceDayBg(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+              <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ</div>
+            </div>
             <div>
               <div className="text-sm font-medium mb-1">Файлы</div>
               {(selected?.attachments ?? []).length > 0 && (
@@ -1350,7 +1454,7 @@ export function Calendar() {
                 />
               </label>
             )}
-            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ · фон дня задаётся при создании</div>
+            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ</div>
           </div>
           <div>
             <div className="text-sm font-medium mb-1">Файлы</div>
@@ -1480,7 +1584,7 @@ export function Calendar() {
                 />
               </label>
             )}
-            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ · фон дня задаётся при создании</div>
+            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ</div>
           </div>
           <div>
             <div className="text-sm font-medium mb-1">Файлы</div>

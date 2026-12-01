@@ -956,10 +956,12 @@ export function Calendar() {
 
   return (
     <div>
-      {/* Sticky on mobile so +Событие stays reachable while scrolling days */}
+      {/* Sticky on mobile so +Событие stays reachable while scrolling days.
+          top clears the mobile header (4rem + safe-area, same constant as AppLayout);
+          z-30 slides the bar under the header (z-40) while scrolling. */}
       <div
-        className="sticky z-40 -mx-4 px-4 pt-2 pb-2 sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:static"
-        style={{ top: 0, backgroundColor: 'var(--t-bg)' }}
+        className="sticky z-30 -mx-4 px-4 pt-2 pb-2 sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:static"
+        style={{ top: 'calc(4rem + env(safe-area-inset-top, 0px))', backgroundColor: 'var(--t-bg)' }}
       >
       <div className="flex items-center justify-between gap-2 mb-2 sm:mb-4 lg:mb-6">
         <h1 className="text-[22px] sm:text-[28px] font-semibold">Календарь</h1>

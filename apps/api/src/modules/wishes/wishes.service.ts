@@ -31,12 +31,19 @@ export class WishesService {
     } else {
       // All accessible wishes
       const membership = await this.prisma.coupleMember.findFirst({ where: { userId } });
+      const partners = membership
+        ? await this.prisma.coupleMember.findMany({
+            where: { coupleId: membership.coupleId, userId: { not: userId } },
+            select: { userId: true },
+          })
+        : [];
       where.wishlist = {
         OR: [
           { ownerId: userId },
           ...(membership
             ? [{ coupleId: membership.coupleId, visibility: 'SHARED' as const }]
             : []),
+          ...partners.map((p) => ({ ownerId: p.userId, visibility: 'PERSONAL' as const })),
         ],
       };
     }
@@ -253,11 +260,21 @@ export class WishesService {
     wishlist: { ownerId: string; visibility: string; coupleId: string | null },
   ) {
     if (wishlist.ownerId === userId) return;
-    if (wishlist.visibility === 'SHARED' && wishlist.coupleId) {
+
+    // Partner can open personal lists (gift ideas) and shared lists
+    if (wishlist.coupleId) {
       const membership = await this.prisma.coupleMember.findFirst({
         where: { userId, coupleId: wishlist.coupleId },
       });
       if (membership) return;
+    } else {
+      const mine = await this.prisma.coupleMember.findFirst({ where: { userId } });
+      if (mine) {
+        const ownerInCouple = await this.prisma.coupleMember.findFirst({
+          where: { userId: wishlist.ownerId, coupleId: mine.coupleId },
+        });
+        if (ownerInCouple) return;
+      }
     }
     throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Нет доступа' });
   }

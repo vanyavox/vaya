@@ -9,7 +9,7 @@ const KIND_COLORS: Record<string, string> = {
   EVENT: '#6C5CE7',
   MEETING: '#A29BFE',
   DATE: '#FD79A8',
-  HOLIDAY: '#E17055',
+  HOLIDAY: '#FDCB6E',
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -17,6 +17,14 @@ const KIND_LABELS: Record<string, string> = {
   MEETING: 'Встреча',
   DATE: 'Свидание',
   HOLIDAY: 'Праздник',
+};
+
+// Day-cell chip tints (mockup): MEETING/EVENT — purple, DATE — pink, HOLIDAY — yellow
+const KIND_CHIP_CLASS: Record<string, string> = {
+  EVENT: 'chip-meeting',
+  MEETING: 'chip-meeting',
+  DATE: 'chip-date',
+  HOLIDAY: 'chip-holiday',
 };
 
 function KindSelect({ value, onChange }: { value: string; onChange: (kind: string) => void }) {
@@ -116,21 +124,54 @@ function eventTouchesDay(e: { startsAt: string; endsAt: string }, y: number, m: 
   return new Date(e.startsAt).getTime() < dayEnd && new Date(e.endsAt).getTime() > dayStart;
 }
 
-const CHIP_CLASS =
-  'h-5 flex items-center text-[9px] sm:text-xs px-1 truncate text-white text-left hover:opacity-80 leading-tight';
-
-function chipClassFor(e: any, now: Date, opts?: { left?: boolean; right?: boolean; fullWidth?: boolean }) {
+function chipClassFor(e: any, now: Date, opts?: { fullWidth?: boolean }) {
   const past = isPastEvent(e, now);
   return [
-    CHIP_CLASS,
+    'chip-day',
+    e.color ? 'chip-solid' : KIND_CHIP_CLASS[e.kind] ?? 'chip-meeting',
     // Multi-day bars are grid items — w-full would overflow their grid area + margins
     opts?.fullWidth === false ? '' : 'w-full',
-    past ? 'opacity-45 line-through hover:opacity-45' : '',
-    opts?.left === false ? 'rounded-l-none' : 'rounded-l-btn',
-    opts?.right === false ? 'rounded-r-none' : 'rounded-r-btn',
+    past ? 'opacity-45 line-through' : '',
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+function chipStyleFor(e: any): React.CSSProperties | undefined {
+  return e.color ? { backgroundColor: e.color } : undefined;
+}
+
+function kindDotStyle(e: any): React.CSSProperties {
+  if (e.color) return { backgroundColor: e.color };
+  const vars: Record<string, string> = {
+    EVENT: 'var(--k-meeting-dot)',
+    MEETING: 'var(--k-meeting-dot)',
+    DATE: 'var(--k-date-dot)',
+    HOLIDAY: 'var(--k-holiday-dot)',
+  };
+  return { backgroundColor: vars[e.kind] ?? 'var(--k-meeting-dot)' };
+}
+
+type LaneItem = {
+  key: string;
+  isTask: boolean;
+  data: any;
+  colStart: number;
+  colSpan: number;
+  lane: number;
+};
+
+/** First-fit lane packing over column intervals (process in column order). */
+function packLanes(items: LaneItem[]): LaneItem[] {
+  const ordered = [...items].sort((a, b) => a.colStart - b.colStart || b.colSpan - a.colSpan);
+  const laneEnds: number[] = [];
+  return ordered.map((item) => {
+    const colEnd = item.colStart + item.colSpan - 1;
+    let lane = 0;
+    while (lane < laneEnds.length && laneEnds[lane] >= item.colStart) lane += 1;
+    laneEnds[lane] = colEnd;
+    return { ...item, lane };
+  });
 }
 
 function formatCountdown(target: Date, now: Date): string {
@@ -164,11 +205,10 @@ export function Calendar() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const toast = useToast();
-  const [view, setView] = useState<'month' | 'list'>('month');
+  const [view, setView] = useState<'month' | 'week' | 'list'>('month');
   const [scope, setScope] = useState<'all' | 'personal' | 'shared'>('all');
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
   const [showEventForm, setShowEventForm] = useState(false);
   const [eventTitle, setEventTitle] = useState('');
   const [eventStart, setEventStart] = useState(() => eventTimesForDate(new Date()).start);
@@ -198,6 +238,19 @@ export function Calendar() {
   const monthStart = new Date(year, month, 1);
   const monthEnd = new Date(year, month + 1, 1);
 
+  // Monday-based week containing currentDate (week view)
+  const weekStart = (() => {
+    const d = new Date(currentDate);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    d.setHours(0, 0, 0, 0);
+    return d;
+  })();
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+
   const { data: events } = useQuery({
     queryKey: ['events', scope, year, month],
     queryFn: () =>
@@ -210,6 +263,27 @@ export function Calendar() {
     queryKey: ['cal-tasks', year, month],
     queryFn: () =>
       api.get<any[]>(`/calendar/tasks?from=${monthStart.toISOString()}&to=${monthEnd.toISOString()}`),
+  });
+
+  const weekEndExcl = new Date(weekStart);
+  weekEndExcl.setDate(weekEndExcl.getDate() + 7);
+
+  const { data: weekEvents } = useQuery({
+    enabled: view === 'week',
+    queryKey: ['events', 'week', scope, weekStart.toISOString()],
+    queryFn: () =>
+      api.get<any[]>(
+        `/calendar/events?from=${weekStart.toISOString()}&to=${weekEndExcl.toISOString()}&scope=${scope}`,
+      ),
+  });
+
+  const { data: weekTasks } = useQuery({
+    enabled: view === 'week',
+    queryKey: ['cal-tasks', 'week', weekStart.toISOString()],
+    queryFn: () =>
+      api.get<any[]>(
+        `/calendar/tasks?from=${weekStart.toISOString()}&to=${weekEndExcl.toISOString()}`,
+      ),
   });
 
   const bgFromKey = localDayKey(year, month, 1);
@@ -283,6 +357,7 @@ export function Calendar() {
     try {
       await api.delete(`/calendar/events/${selected.id}`);
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['day-backgrounds'] });
       setSelectedId(null);
       setIsEditing(false);
       setDraft(null);
@@ -443,8 +518,47 @@ export function Calendar() {
     singleByDay.get(d)!.push(e);
   });
 
-  const monthName = currentDate.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  const monthName = `${currentDate.toLocaleDateString('ru-RU', { month: 'long' })} ${year}`;
   const now = new Date();
+
+  const weekLabel = (() => {
+    const ws = weekDays[0];
+    const we = weekDays[6];
+    const m1 = ws.toLocaleDateString('ru-RU', { month: 'long' });
+    const m2 = we.toLocaleDateString('ru-RU', { month: 'long' });
+    return m1 === m2
+      ? `${ws.getDate()} – ${we.getDate()} ${m1} ${we.getFullYear()}`
+      : `${ws.getDate()} ${m1} – ${we.getDate()} ${m2} ${we.getFullYear()}`;
+  })();
+
+  // Week lane items: multi-day events stretch across the days they cover
+  const weekItems: LaneItem[] = [];
+  (weekEvents ?? []).forEach((e: any) => {
+    const covered: number[] = [];
+    weekDays.forEach((d, j) => {
+      if (eventTouchesDay(e, d.getFullYear(), d.getMonth(), d.getDate())) covered.push(j);
+    });
+    if (!covered.length) return;
+    weekItems.push({
+      key: `e-${e.id}`,
+      isTask: false,
+      data: e,
+      colStart: covered[0],
+      colSpan: covered[covered.length - 1] - covered[0] + 1,
+      lane: 0,
+    });
+  });
+  weekDays.forEach((d, j) => {
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const day = d.getDate();
+    (weekTasks ?? []).forEach((t: any) => {
+      if (!t.dueDate) return;
+      const dd = new Date(t.dueDate);
+      if (dd.getFullYear() !== y || dd.getMonth() !== m || dd.getDate() !== day) return;
+      weekItems.push({ key: `t-${t.id}`, isTask: true, data: t, colStart: j, colSpan: 1, lane: 0 });
+    });
+  });
 
   const openCreateForm = () => {
     const { start, end } = eventTimesForDate(selectedDate ?? now);
@@ -460,8 +574,14 @@ export function Calendar() {
     setShowEventForm(true);
   };
 
-  const changeMonth = (delta: number) => {
-    setCurrentDate(new Date(year, month + delta, 1));
+  const changePeriod = (delta: number) => {
+    if (view === 'week') {
+      const d = new Date(currentDate);
+      d.setDate(d.getDate() + delta * 7);
+      setCurrentDate(d);
+    } else {
+      setCurrentDate(new Date(year, month + delta, 1));
+    }
     setSelectedDate(null);
   };
 
@@ -704,125 +824,162 @@ export function Calendar() {
         className="sticky z-40 -mx-4 px-4 pt-2 pb-2 mb-2 sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:static sm:mb-0"
         style={{ top: 0, backgroundColor: 'var(--t-bg)' }}
       >
-      <div className="flex items-center justify-between mb-2 sm:mb-4 lg:mb-6">
-        <h1 className="text-xl sm:text-2xl font-bold">Календарь</h1>
-        <button onClick={openCreateForm} className="btn-primary text-sm sm:text-base shrink-0">
-          <span className="sm:hidden">+ Событие</span>
-          <span className="hidden sm:inline">+ Новое событие</span>
+      <div className="flex items-center justify-between gap-2 mb-2 sm:mb-4 lg:mb-6">
+        <h1 className="text-[22px] sm:text-[28px] font-semibold">Календарь</h1>
+        <button onClick={openCreateForm} className="btn-primary text-sm shrink-0 sm:hidden">
+          + Событие
         </button>
       </div>
 
-      {/* Controls */}
-      <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4 lg:mb-6 flex-wrap">
-        <div className="flex items-center gap-2">
+      {/* Controls: period nav · view switcher · filters · primary action */}
+      <div className="flex items-center gap-2 sm:gap-4 mb-2 sm:mb-4 flex-wrap">
+        {/* Period nav: arrows at screen edges on mobile, centered group on desktop */}
+        <div className="order-1 sm:order-2 w-full sm:w-auto sm:flex-1 flex items-center gap-2 sm:gap-6 justify-between sm:justify-center">
           <button
-            onClick={() => changeMonth(-1)}
-            className="btn-secondary w-9 h-9 flex items-center justify-center shrink-0 p-0"
-            aria-label="Предыдущий месяц"
+            type="button"
+            onClick={() => changePeriod(-1)}
+            className="btn-secondary w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0 p-0"
+            aria-label={view === 'week' ? 'Предыдущая неделя' : 'Предыдущий месяц'}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <span className="font-semibold text-base sm:text-lg capitalize min-w-[120px] sm:min-w-[150px]">{monthName}</span>
+          <span className="font-semibold text-base sm:text-lg capitalize text-center min-w-0 truncate px-1 sm:min-w-[170px]">
+            {view === 'week' ? weekLabel : monthName}
+          </span>
           <button
-            onClick={() => changeMonth(1)}
-            className="btn-secondary w-9 h-9 flex items-center justify-center shrink-0 p-0"
-            aria-label="Следующий месяц"
+            type="button"
+            onClick={() => changePeriod(1)}
+            className="btn-secondary w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0 p-0"
+            aria-label={view === 'week' ? 'Следующая неделя' : 'Следующий месяц'}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M9 18l6-6-6-6" />
             </svg>
           </button>
         </div>
 
-        <div className="flex gap-1">
-          {(['all', 'personal', 'shared'] as const).map((s) => (
+        {/* View switcher */}
+        <div className="view-switch flex items-center order-2 sm:order-1 flex-1 sm:flex-none">
+          {([
+            ['month', 'Месяц'],
+            ['week', 'Неделя'],
+            ['list', 'Список'],
+          ] as const).map(([v, label]) => (
             <button
-              key={s}
-              onClick={() => setScope(s)}
-              className={`px-2 sm:px-3 py-1 rounded-btn text-xs sm:text-sm ${
-                scope === s ? 'bg-primary text-white' : 'theme-surface border theme-border theme-muted'
-              }`}
+              key={v}
+              type="button"
+              onClick={() => {
+                setView(v);
+                setSelectedDate(null);
+              }}
+              className={`${view === v ? 'active' : ''} flex-1 sm:flex-none`}
             >
-              {s === 'all' ? 'Все' : s === 'personal' ? 'Личные' : 'Общие'}
+              {label}
             </button>
           ))}
         </div>
 
-        {/* View toggle */}
-        <div className="flex gap-1 ml-auto">
-          <button
-            onClick={() => setView('month')}
-            className={`px-3 py-1 rounded-btn text-xs sm:text-sm ${
-              view === 'month' ? 'bg-primary text-white' : 'theme-surface border theme-border theme-muted'
-            }`}
-          >
-            Месяц
-          </button>
-          <button
-            onClick={() => setView('list')}
-            className={`px-3 py-1 rounded-btn text-xs sm:text-sm ${
-              view === 'list' ? 'bg-primary text-white' : 'theme-surface border theme-border theme-muted'
-            }`}
-          >
-            Список
-          </button>
+        {/* Action (desktop) */}
+        <button onClick={openCreateForm} className="btn-primary text-sm shrink-0 hidden sm:inline-flex order-4 sm:order-3">
+          + Новое событие
+        </button>
+
+        {/* Filter pills + kind legend — shares the switcher line on mobile, own line on desktop */}
+        <div className="order-3 sm:order-5 flex items-center gap-2 sm:gap-4 flex-1 sm:flex-none sm:basis-full">
+          <div className="flex gap-1 sm:gap-2">
+            {(['all', 'personal', 'shared'] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setScope(s)}
+                className={`filter-pill ${scope === s ? 'active' : 'idle'}`}
+              >
+                {s === 'all' ? 'Все' : s === 'personal' ? 'Личные' : 'Общие'}
+              </button>
+            ))}
+          </div>
+
+          <div className="hidden md:flex items-center gap-4 ml-auto text-xs theme-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--k-meeting-dot)' }} />
+              Встреча
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--k-date-dot)' }} />
+              Свидание
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--k-holiday-dot)' }} />
+              Праздник
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--k-task-dot)' }} />
+              Задача
+            </span>
+          </div>
         </div>
       </div>
       </div>
 
       {/* Month grid */}
       {view === 'month' && (
-        <div className="card p-0 overflow-x-auto">
+        <div className="overflow-x-auto">
           <div className="min-w-[560px]">
             {/* Day headers */}
-            <div className="grid grid-cols-7 theme-bg border-b theme-border">
+            <div className="grid grid-cols-7 theme-surface border theme-border rounded-[8px] mb-1">
               {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
-                <div key={d} className="p-2 text-center text-xs font-medium theme-muted">
+                <div key={d} className="py-2.5 text-center text-[13px] font-semibold theme-muted">
                   {d}
                 </div>
               ))}
             </div>
 
-            {/* Month weeks — equal cells, multi-day reserved band */}
+            <div className="theme-surface border theme-border rounded-[8px] overflow-hidden">
+            {/* Month weeks — unified chip lanes (single + multi-day), fixed row height */}
             {weeks.map((week, wi) => {
-              const weekBarsRaw = multiDayEvents
-                .map((e: any) => {
-                  const covered: number[] = [];
-                  week.forEach((d, j) => {
-                    if (d && eventTouchesDay(e, year, month, d)) covered.push(j);
-                  });
-                  if (!covered.length) return null;
-                  return {
-                    e,
-                    colStart: covered[0],
-                    colSpan: covered[covered.length - 1] - covered[0] + 1,
-                  };
-                })
-                .filter(Boolean) as { e: any; colStart: number; colSpan: number }[];
-
-              const sortedBars = [...weekBarsRaw].sort(
-                (a, b) => a.colStart - b.colStart || b.colSpan - a.colSpan,
-              );
-              const laneEnds: number[] = [];
-              const weekBars = sortedBars.map((bar) => {
-                const colEnd = bar.colStart + bar.colSpan - 1;
-                let lane = 0;
-                while (lane < laneEnds.length && laneEnds[lane] >= bar.colStart) lane += 1;
-                laneEnds[lane] = colEnd;
-                return { ...bar, lane };
+              const rowItems: LaneItem[] = [];
+              multiDayEvents.forEach((e: any) => {
+                const covered: number[] = [];
+                week.forEach((d, j) => {
+                  if (d && eventTouchesDay(e, year, month, d)) covered.push(j);
+                });
+                if (!covered.length) return;
+                rowItems.push({
+                  key: `m-${e.id}`,
+                  isTask: false,
+                  data: e,
+                  colStart: covered[0],
+                  colSpan: covered[covered.length - 1] - covered[0] + 1,
+                  lane: 0,
+                });
               });
-              const multiLanes = laneEnds.length;
+              week.forEach((day, j) => {
+                if (!day) return;
+                (singleByDay.get(day) ?? []).forEach((e: any) =>
+                  rowItems.push({ key: `e-${e.id}`, isTask: false, data: e, colStart: j, colSpan: 1, lane: 0 }),
+                );
+                (tasksByDay.get(day) ?? []).forEach((t: any) =>
+                  rowItems.push({ key: `t-${t.id}`, isTask: true, data: t, colStart: j, colSpan: 1, lane: 0 }),
+                );
+              });
+
+              const packed = packLanes(rowItems);
+
+              const MAX_LANES = 2;
+              const visibleItems = packed.filter((p) => p.lane < MAX_LANES);
+              const hiddenCount = week.map((_, j) =>
+                packed.filter((p) => p.lane >= MAX_LANES && j >= p.colStart && j < p.colStart + p.colSpan)
+                  .length,
+              );
 
               return (
                 <div
                   key={wi}
-                  className="relative border-b theme-border grid grid-cols-7 min-h-[112px] sm:min-h-[128px]"
+                  className="relative border-b theme-border grid grid-cols-7 h-[124px] overflow-hidden"
                 >
                   {week.map((day, i) => {
                     const dayTasks = day ? tasksByDay.get(day) ?? [] : [];
-                    const dayEvents = day ? singleByDay.get(day) ?? [] : [];
                     const isToday =
                       day === now.getDate() &&
                       month === now.getMonth() &&
@@ -833,28 +990,14 @@ export function Calendar() {
                       day === selectedDate.getDate() &&
                       month === selectedDate.getMonth() &&
                       year === selectedDate.getFullYear();
-                    const dayKey = `${year}-${month}-${day}`;
-                    const expanded = !!expandedDays[dayKey];
-                    const maxVisible = 2;
-                    const visible = expanded ? dayEvents : dayEvents.slice(0, maxVisible);
-                    const hidden = dayEvents.length - maxVisible;
-
-                    const barsInCol = weekBars.filter(
-                      (b) => i >= b.colStart && i < b.colStart + b.colSpan,
-                    );
-                    const lanesInCol = barsInCol.reduce(
-                      (acc, b) => Math.max(acc, b.lane + 1),
-                      0,
-                    );
-                    const multiBand = lanesInCol * 24; // 20px bar + 4px gap
 
                     return (
                       <div
                         key={i}
                         onClick={day ? () => selectDay(day) : undefined}
-                        className={`relative border-r theme-border p-1.5 flex flex-col ${
+                        className={`relative border-r theme-border p-2 ${
                           day ? 'cursor-pointer' : 'theme-hover'
-                        } ${isSelectedDay ? 'ring-2 ring-inset ring-primary z-10' : ''}`}
+                        }`}
                       >
                         {day && bgByDay.get(day) && (
                           <>
@@ -866,124 +1009,213 @@ export function Calendar() {
                           </>
                         )}
                         {day && (
-                          <div className="relative flex flex-col flex-1 min-h-0">
-                            <div className="flex items-center gap-1 shrink-0">
-                              <div
-                                className={`w-6 h-6 flex items-center justify-center rounded-full text-xs sm:text-sm ${
-                                  isToday
-                                    ? 'bg-primary text-white font-bold'
-                                    : isSelectedDay
-                                      ? 'font-semibold text-primary'
-                                      : bgByDay.get(day)
-                                        ? 'bg-white/85 text-neutral-900 font-medium'
-                                        : ''
-                                }`}
-                              >
-                                {day}
-                              </div>
-                              {dayTasks.length > 0 && (
-                                <div className="flex gap-0.5">
-                                  {dayTasks.slice(0, 3).map((task: any) => (
-                                    <div
-                                      key={task.id}
-                                      className="w-1 h-1 rounded-full bg-text-secondary"
-                                    />
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-
+                          <div className="relative flex items-center gap-1.5 h-7">
                             <div
-                              className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden"
-                              style={{ paddingTop: multiBand }}
+                              className={`day-num ${
+                                isToday
+                                  ? 'day-num-today'
+                                  : isSelectedDay
+                                    ? 'day-num-selected'
+                                    : ''
+                              } ${
+                                !isToday && !isSelectedDay && bgByDay.get(day)
+                                  ? 'bg-white/85 text-neutral-900 font-medium'
+                                  : ''
+                              }`}
                             >
-                              {visible.map((e: any) => (
-                                <button
-                                  key={e.id}
-                                  type="button"
-                                  onClick={(ev) => {
-                                    ev.stopPropagation();
-                                    openEvent(e);
-                                  }}
-                                  className={chipClassFor(e, now)}
-                                  style={{
-                                    backgroundColor: e.color ?? KIND_COLORS[e.kind] ?? '#6C5CE7',
-                                  }}
-                                  title={e.title}
-                                >
-                                  {e.title}
-                                  {e.showCountdown && !isPastEvent(e, now) && (
-                                    <span className="ml-1 opacity-90">
-                                      {formatCountdown(new Date(e.startsAt), now)}
-                                    </span>
-                                  )}
-                                </button>
-                              ))}
-                              {!expanded && hidden > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={(ev) => {
-                                    ev.stopPropagation();
-                                    setExpandedDays((prev) => ({ ...prev, [dayKey]: true }));
-                                  }}
-                                  className="w-full text-[10px] sm:text-xs theme-muted theme-hover rounded px-1 py-0.5 text-left"
-                                >
-                                  +{hidden} ещё
-                                </button>
-                              )}
-                              {expanded && dayEvents.length > maxVisible && (
-                                <button
-                                  type="button"
-                                  onClick={(ev) => {
-                                    ev.stopPropagation();
-                                    setExpandedDays((prev) => ({ ...prev, [dayKey]: false }));
-                                  }}
-                                  className="w-full text-[10px] sm:text-xs theme-muted theme-hover rounded px-1 py-0.5 text-left"
-                                >
-                                  Свернуть
-                                </button>
-                              )}
+                              {day}
                             </div>
+                            {dayTasks.length > 0 && (
+                              <div className="flex gap-1">
+                                {dayTasks.slice(0, 3).map((task: any) => (
+                                  <div
+                                    key={task.id}
+                                    className="w-1.5 h-1.5 rounded-full"
+                                    style={{ backgroundColor: 'var(--k-task-dot)' }}
+                                  />
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
                     );
                   })}
 
-                  {/* Multi-day bars — same grid track as cells so insets match single-day chips */}
-                  {weekBars.length > 0 && (
-                    <div
-                      className="absolute inset-x-0 top-[1.875rem] grid grid-cols-7 z-20 pointer-events-none"
-                      style={{ gridAutoRows: '1.25rem', rowGap: '0.25rem' }}
-                    >
-                      {weekBars.map(({ e, colStart, colSpan, lane }) => (
-                        <button
-                          key={`m-${e.id}`}
-                          type="button"
-                          onClick={() => openEvent(e)}
-                          className={`${chipClassFor(e, now, { fullWidth: false })} pointer-events-auto`}
+                  {/* Unified chip lanes: identical height and gaps for single-day and multi-day */}
+                  <div
+                    className="absolute inset-x-0 top-[2.75rem] bottom-0 grid grid-cols-7 z-20 pointer-events-none"
+                    style={{ gridAutoRows: '1.5rem', rowGap: '0.25rem' }}
+                  >
+                    {visibleItems.map((item) =>
+                      item.isTask ? (
+                        <div
+                          key={item.key}
+                          className="chip-day chip-task pointer-events-auto"
                           style={{
-                            gridColumn: `${colStart + 1} / span ${colSpan}`,
-                            gridRow: lane + 1,
-                            marginLeft: '0.375rem',
-                            marginRight: '0.375rem',
-                            backgroundColor: e.color ?? KIND_COLORS[e.kind] ?? '#6C5CE7',
+                            gridColumn: `${item.colStart + 1} / span ${item.colSpan}`,
+                            gridRow: item.lane + 1,
+                            marginLeft: '0.5rem',
+                            marginRight: '0.5rem',
                           }}
-                          title={e.title}
+                          title={item.data.title}
                         >
-                          {e.title}
-                          {e.showCountdown && !isPastEvent(e, now) && (
-                            <span className="ml-1 opacity-90">
-                              {formatCountdown(new Date(e.startsAt), now)}
+                          <span className="chip-dot" />
+                          <span className="truncate min-w-0">{item.data.title}</span>
+                        </div>
+                      ) : (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => openEvent(item.data)}
+                          className={`${chipClassFor(item.data, now, { fullWidth: false })} pointer-events-auto`}
+                          style={{
+                            gridColumn: `${item.colStart + 1} / span ${item.colSpan}`,
+                            gridRow: item.lane + 1,
+                            marginLeft: '0.5rem',
+                            marginRight: '0.5rem',
+                            ...chipStyleFor(item.data),
+                          }}
+                          title={item.data.title}
+                        >
+                          {!item.data.color && <span className="chip-dot" />}
+                          <span className="truncate min-w-0">{item.data.title}</span>
+                          {item.data.showCountdown && !isPastEvent(item.data, now) && (
+                            <span className="opacity-70 flex-shrink-0">
+                              {formatCountdown(new Date(item.data.startsAt), now)}
                             </span>
                           )}
                         </button>
-                      ))}
-                    </div>
-                  )}
+                      ),
+                    )}
+                    {hiddenCount.map((count, j) =>
+                      count > 0 && week[j] ? (
+                        <button
+                          key={`more-${j}`}
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            setCurrentDate(new Date(year, month, week[j]!));
+                            setView('week');
+                            setSelectedDate(null);
+                          }}
+                          className="pointer-events-auto text-[11px] theme-muted text-left truncate px-2 hover:underline"
+                          style={{ gridColumn: j + 1, gridRow: MAX_LANES + 1 }}
+                        >
+                          +{count} ещё
+                        </button>
+                      ) : null,
+                    )}
+                  </div>
                 </div>
               );
             })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Week view */}
+      {view === 'week' && (
+        <div className="overflow-x-auto">
+          <div className="min-w-[560px]">
+            <div className="grid grid-cols-7 theme-surface border theme-border rounded-[8px] mb-1">
+              {weekDays.map((d) => {
+                const isToday =
+                  d.getFullYear() === now.getFullYear() &&
+                  d.getMonth() === now.getMonth() &&
+                  d.getDate() === now.getDate();
+                return (
+                  <div key={d.toISOString()} className="py-2 text-center">
+                    <div className="text-[13px] font-semibold theme-muted capitalize">
+                      {d.toLocaleDateString('ru-RU', { weekday: 'short' })}
+                    </div>
+                    <div className={`day-num mx-auto mt-1 ${isToday ? 'day-num-today' : ''}`}>
+                      {d.getDate()}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="theme-surface border theme-border rounded-[8px] overflow-hidden">
+              <div className="relative">
+                {/* Day columns: backgrounds + click targets */}
+                <div className="absolute inset-0 grid grid-cols-7">
+                  {weekDays.map((d, i) => {
+                    const y = d.getFullYear();
+                    const m = d.getMonth();
+                    const day = d.getDate();
+                    const bg = m === month && y === year ? bgByDay.get(day) : undefined;
+                    return (
+                      <div
+                        key={d.toISOString()}
+                        onClick={() => setSelectedDate(new Date(y, m, day))}
+                        className={`relative border-r theme-border cursor-pointer ${
+                          i === 6 ? 'border-r-0' : ''
+                        }`}
+                      >
+                        {bg && (
+                          <>
+                            <div
+                              className="absolute inset-0 bg-cover bg-center"
+                              style={{ backgroundImage: `url(${bg.url})` }}
+                            />
+                            <div className="absolute inset-0 bg-black/30" />
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Unified chip lanes: multi-day spans stretch across days */}
+                <div
+                  className="relative grid grid-cols-7 pointer-events-none"
+                  style={{ gridAutoRows: '1.5rem', rowGap: '0.25rem', padding: '0.5rem 0' }}
+                >
+                  {packLanes(weekItems).map((item) => {
+                    const laneStyle: React.CSSProperties = {
+                      gridColumn: `${item.colStart + 1} / span ${item.colSpan}`,
+                      gridRow: item.lane + 1,
+                      marginLeft: '0.5rem',
+                      marginRight: '0.5rem',
+                    };
+                    if (item.isTask) {
+                      return (
+                        <div
+                          key={item.key}
+                          className="chip-day chip-task pointer-events-auto"
+                          style={laneStyle}
+                          title={item.data.title}
+                        >
+                          <span className="chip-dot" />
+                          <span className="truncate min-w-0">{item.data.title}</span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => openEvent(item.data)}
+                        className={`${chipClassFor(item.data, now, { fullWidth: false })} pointer-events-auto`}
+                        style={{ ...laneStyle, ...chipStyleFor(item.data) }}
+                        title={item.data.title}
+                      >
+                        {!item.data.color && <span className="chip-dot" />}
+                        <span className="truncate min-w-0">{item.data.title}</span>
+                        {item.data.showCountdown && !isPastEvent(item.data, now) && (
+                          <span className="opacity-70 flex-shrink-0">
+                            {formatCountdown(new Date(item.data.startsAt), now)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1005,7 +1237,7 @@ export function Calendar() {
                 >
                   <div
                     className="w-3 h-3 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: e.color ?? KIND_COLORS[e.kind] ?? '#6C5CE7' }}
+                    style={kindDotStyle(e)}
                   />
                   <div className="flex-1 min-w-0">
                     <div className={`font-medium truncate ${past ? 'line-through' : ''}`}>{e.title}</div>

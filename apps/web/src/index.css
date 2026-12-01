@@ -234,6 +234,99 @@
   backdrop-filter: blur(16px) saturate(180%);
 }
 
+/* ── Calendar day chips (kind tints + colored dot) ────────────────────── */
+.chip-day {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.5rem;
+  padding: 0 0.375rem;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.15;
+  color: var(--k-chip-text);
+  text-align: left;
+  overflow: hidden;
+}
+.chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.chip-meeting { background-color: var(--k-meeting-bg); }
+.chip-meeting .chip-dot { background-color: var(--k-meeting-dot); }
+.chip-date { background-color: var(--k-date-bg); }
+.chip-date .chip-dot { background-color: var(--k-date-dot); }
+.chip-holiday { background-color: var(--k-holiday-bg); }
+.chip-holiday .chip-dot { background-color: var(--k-holiday-dot); }
+.chip-task { background-color: var(--k-task-bg); }
+.chip-task .chip-dot { background-color: var(--k-task-dot); }
+/* Event with a custom color picked by the user */
+.chip-solid { color: #ffffff; }
+
+/* Day number states in the month grid */
+.day-num {
+  width: 1.75rem;
+  height: 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: 13px;
+}
+.day-num-today {
+  background-color: var(--k-meeting-dot);
+  color: #ffffff;
+  font-weight: 600;
+}
+.day-num-selected {
+  background-color: var(--t-border);
+  font-weight: 500;
+}
+
+/* Legend / view switcher */
+.view-switch {
+  background-color: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  padding: 3px;
+}
+.view-switch button {
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 0.375rem 0.875rem;
+  color: var(--t-muted);
+}
+.view-switch button.active {
+  background-color: #6c5ce7;
+  color: #ffffff;
+  font-weight: 500;
+}
+.filter-pill {
+  height: 2rem;
+  padding: 0 0.875rem;
+  border-radius: 9999px;
+  font-size: 13px;
+}
+.filter-pill.active {
+  background-color: #6c5ce7;
+  color: #ffffff;
+  font-weight: 500;
+}
+.filter-pill.idle {
+  background-color: var(--t-surface);
+  border: 1px solid var(--t-border);
+  color: var(--t-muted);
+}
+
+/* Compact controls on small screens (calendar toolbar) */
+@media (max-width: 640px) {
+  .view-switch { padding: 2px; }
+  .view-switch button { font-size: 12px; padding: 0.25rem 0.5rem; }
+  .filter-pill { height: 1.75rem; padding: 0 0.55rem; font-size: 12px; }
+}
+
 /* Hover states for clickable elements */
 .theme-hover {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;

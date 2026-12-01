@@ -151,6 +151,13 @@ function formatFileSize(size: number) {
   return `${(size / (1024 * 1024)).toFixed(1)} МБ`;
 }
 
+function localDayKey(y: number, m: number, d: number) {
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+const DAY_BG_MAX_SIZE = 10 * 1024 * 1024;
+const DAY_BG_ACCEPT = 'image/png,image/jpeg,image/webp';
+
 const ATTACHMENT_MAX_SIZE = 25 * 1024 * 1024;
 
 export function Calendar() {
@@ -171,6 +178,7 @@ export function Calendar() {
   const [eventShared, setEventShared] = useState(true);
   const [eventShowCountdown, setEventShowCountdown] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [dayBgFile, setDayBgFile] = useState<File | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -202,6 +210,18 @@ export function Calendar() {
     queryKey: ['cal-tasks', year, month],
     queryFn: () =>
       api.get<any[]>(`/calendar/tasks?from=${monthStart.toISOString()}&to=${monthEnd.toISOString()}`),
+  });
+
+  const bgFromKey = localDayKey(year, month, 1);
+  const bgToKey = (() => {
+    const next = new Date(year, month + 1, 1);
+    return localDayKey(next.getFullYear(), next.getMonth(), 1);
+  })();
+
+  const { data: dayBackgrounds } = useQuery({
+    queryKey: ['day-backgrounds', bgFromKey, bgToKey],
+    queryFn: () =>
+      api.get<any[]>(`/calendar/day-backgrounds?from=${bgFromKey}&to=${bgToKey}`),
   });
 
   const selected = selectedId
@@ -255,7 +275,7 @@ export function Calendar() {
     if (!selected) return;
     const ok = await confirm({
       title: 'Удалить событие?',
-      message: 'Файлы события также будут удалены.',
+      message: 'Файлы и фон дня также будут удалены.',
       confirmLabel: 'Удалить',
       danger: true,
     });
@@ -356,10 +376,24 @@ export function Calendar() {
         }
         await api.upload(`/calendar/events/${created.id}/attachments`, file);
       }
+      if (dayBgFile) {
+        const start = new Date(eventStart);
+        const dateKey = localDayKey(start.getFullYear(), start.getMonth(), start.getDate());
+        try {
+          await api.upload('/calendar/day-backgrounds', dayBgFile, {
+            date: dateKey,
+            eventId: created.id,
+          });
+        } catch (err: any) {
+          toast(err.message ?? 'Не удалось установить фон дня');
+        }
+        queryClient.invalidateQueries({ queryKey: ['day-backgrounds'] });
+      }
       queryClient.invalidateQueries({ queryKey: ['events'] });
       setShowEventForm(false);
       setEventTitle('');
       setPendingFiles([]);
+      setDayBgFile(null);
     } catch (err: any) {
       toast(err.message ?? 'Не удалось создать событие');
     }
@@ -393,6 +427,12 @@ export function Calendar() {
     tasksByDay.get(d)!.push(t);
   });
 
+  const bgByDay = new Map<number, any>();
+  dayBackgrounds?.forEach((b: any) => {
+    const d = Number(b.date.slice(8, 10));
+    if (d) bgByDay.set(d, b);
+  });
+
   const multiDayEvents = (events ?? []).filter(isMultiDayEvent);
   const singleDayEvents = (events ?? []).filter((e: any) => !isMultiDayEvent(e));
 
@@ -416,6 +456,7 @@ export function Calendar() {
     setEventShared(true);
     setEventShowCountdown(false);
     setPendingFiles([]);
+    setDayBgFile(null);
     setShowEventForm(true);
   };
 
@@ -815,8 +856,17 @@ export function Calendar() {
                           day ? 'cursor-pointer' : 'theme-hover'
                         } ${isSelectedDay ? 'ring-2 ring-inset ring-primary z-10' : ''}`}
                       >
-                        {day && (
+                        {day && bgByDay.get(day) && (
                           <>
+                            <div
+                              className="absolute inset-0 bg-cover bg-center"
+                              style={{ backgroundImage: `url(${bgByDay.get(day).url})` }}
+                            />
+                            <div className="absolute inset-0 bg-black/30" />
+                          </>
+                        )}
+                        {day && (
+                          <div className="relative flex flex-col flex-1 min-h-0">
                             <div className="flex items-center gap-1 shrink-0">
                               <div
                                 className={`w-6 h-6 flex items-center justify-center rounded-full text-xs sm:text-sm ${
@@ -824,7 +874,9 @@ export function Calendar() {
                                     ? 'bg-primary text-white font-bold'
                                     : isSelectedDay
                                       ? 'font-semibold text-primary'
-                                      : ''
+                                      : bgByDay.get(day)
+                                        ? 'bg-white/85 text-neutral-900 font-medium'
+                                        : ''
                                 }`}
                               >
                                 {day}
@@ -892,7 +944,7 @@ export function Calendar() {
                                 </button>
                               )}
                             </div>
-                          </>
+                          </div>
                         )}
                       </div>
                     );
@@ -1031,6 +1083,44 @@ export function Calendar() {
             <span className="text-sm">Отображать обратный отсчёт</span>
           </label>
           <div>
+            <div className="text-sm font-medium mb-1">Фон дня</div>
+            {dayBgFile ? (
+              <div className="flex items-center gap-2 text-sm theme-bg rounded-btn px-2 py-1.5">
+                <span className="flex-1 min-w-0 truncate">{dayBgFile.name}</span>
+                <span className="text-xs theme-muted flex-shrink-0">{formatFileSize(dayBgFile.size)}</span>
+                <button
+                  type="button"
+                  onClick={() => setDayBgFile(null)}
+                  className="text-danger text-xs flex-shrink-0"
+                  aria-label="Убрать фон дня"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <label className="btn-secondary text-sm cursor-pointer inline-flex items-center">
+                + Картинка на день
+                <input
+                  type="file"
+                  accept={DAY_BG_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      if (f.size > DAY_BG_MAX_SIZE) {
+                        toast('Картинка больше 10 МБ');
+                      } else {
+                        setDayBgFile(f);
+                      }
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ · фон дня задаётся при создании</div>
+          </div>
+          <div>
             <div className="text-sm font-medium mb-1">Файлы</div>
             {pendingFiles.length > 0 && (
               <div className="space-y-1 mb-2">
@@ -1122,6 +1212,44 @@ export function Calendar() {
             />
             <span className="text-sm">Отображать обратный отсчёт</span>
           </label>
+          <div>
+            <div className="text-sm font-medium mb-1">Фон дня</div>
+            {dayBgFile ? (
+              <div className="flex items-center gap-2 text-sm theme-bg rounded-btn px-2 py-1.5">
+                <span className="flex-1 min-w-0 truncate">{dayBgFile.name}</span>
+                <span className="text-xs theme-muted flex-shrink-0">{formatFileSize(dayBgFile.size)}</span>
+                <button
+                  type="button"
+                  onClick={() => setDayBgFile(null)}
+                  className="text-danger text-xs flex-shrink-0"
+                  aria-label="Убрать фон дня"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <label className="btn-secondary text-sm cursor-pointer inline-flex items-center">
+                + Картинка на день
+                <input
+                  type="file"
+                  accept={DAY_BG_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      if (f.size > DAY_BG_MAX_SIZE) {
+                        toast('Картинка больше 10 МБ');
+                      } else {
+                        setDayBgFile(f);
+                      }
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ · фон дня задаётся при создании</div>
+          </div>
           <div>
             <div className="text-sm font-medium mb-1">Файлы</div>
             {pendingFiles.length > 0 && (

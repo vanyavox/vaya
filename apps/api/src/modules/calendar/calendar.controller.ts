@@ -26,6 +26,16 @@ import { AuthGuard } from '../../common/guards/auth.guard';
 import { CurrentUser, CurrentUserPayload } from '../../common/decorators/current-user.decorator';
 
 const ATTACHMENT_MAX_SIZE = 25 * 1024 * 1024;
+const DAY_BG_MAX_SIZE = 10 * 1024 * 1024;
+const DAY_BG_ALLOWED_MIME = ['image/png', 'image/jpeg', 'image/webp'];
+
+const imageFileFilter = (_req: any, file: Express.Multer.File, cb: any) => {
+  if (DAY_BG_ALLOWED_MIME.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Допускаются только PNG, JPEG, WebP' }), false);
+  }
+};
 
 const attachmentUploadDir = (() => {
   const dir = process.env.UPLOAD_DIR ?? 'uploads';
@@ -243,6 +253,50 @@ export class CalendarController {
     @Param('attachmentId') attachmentId: string,
   ) {
     return this.calendarService.removeAttachment(user.id, id, attachmentId);
+  }
+
+  // ─── Day backgrounds ───────────────────────────────────────────────────────
+
+  @Get('calendar/day-backgrounds')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Фоны дней календаря в диапазоне дат' })
+  listDayBackgrounds(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    return this.calendarService.listDayBackgrounds(user.id, from, to);
+  }
+
+  @Post('calendar/day-backgrounds')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Установить фон дня календаря (PNG, JPEG, WebP до 10 МБ)' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: attachmentStorage,
+      fileFilter: imageFileFilter,
+      limits: { fileSize: DAY_BG_MAX_SIZE },
+    }),
+  )
+  setDayBackground(
+    @CurrentUser() user: CurrentUserPayload,
+    @Body('date') date: string,
+    @Body('eventId') eventId: string | undefined,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.calendarService.setDayBackground(user.id, date, file, eventId);
+  }
+
+  @Delete('calendar/day-backgrounds/:id')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Убрать фон дня календаря' })
+  removeDayBackground(@CurrentUser() user: CurrentUserPayload, @Param('id') id: string) {
+    return this.calendarService.removeDayBackground(user.id, id);
   }
 
   // ─── Tasks in range ─────────────────────────────────────────────────────────

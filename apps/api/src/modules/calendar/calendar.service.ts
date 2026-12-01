@@ -32,6 +32,20 @@ function fixMulterOriginalName(name: string): string {
   return name;
 }
 
+function parseDayKey(value: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) {
+    throw new BadRequestException({
+      code: 'VALIDATION_ERROR',
+      message: 'Неверный формат даты (ожидается YYYY-MM-DD)',
+    });
+  }
+  const d = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(d.getTime())) {
+    throw new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Неверная дата' });
+  }
+  return d;
+}
+
 @Injectable()
 export class CalendarService {
   constructor(
@@ -186,6 +200,10 @@ export class CalendarService {
     for (const att of event.attachments) {
       this.removeUploadFile(att.filename);
     }
+    const dayBackgrounds = await this.prisma.dayBackground.findMany({ where: { eventId: id } });
+    for (const bg of dayBackgrounds) {
+      this.removeUploadFile(bg.filename);
+    }
     await this.prisma.calendarEvent.delete({ where: { id } });
   }
 
@@ -239,6 +257,112 @@ export class CalendarService {
         // ignore missing/cleanup errors
       }
     }
+  }
+
+  // ─── Day backgrounds ───────────────────────────────────────────────────────
+
+  async listDayBackgrounds(userId: string, from: string, to: string) {
+    const membership = await this.prisma.coupleMember.findFirst({ where: { userId } });
+
+    const rows = await this.prisma.dayBackground.findMany({
+      where: {
+        date: { gte: parseDayKey(from), lt: parseDayKey(to) },
+        OR: [
+          { creatorId: userId },
+          ...(membership ? [{ coupleId: membership.coupleId }] : []),
+        ],
+      },
+      orderBy: { date: 'asc' },
+    });
+
+    return rows.map((r) => this.dayBackgroundDto(r));
+  }
+
+  async setDayBackground(
+    userId: string,
+    dateStr: string,
+    file: Express.Multer.File,
+    eventId?: string,
+  ) {
+    if (!file) {
+      throw new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Файл обязателен' });
+    }
+    const day = parseDayKey(dateStr);
+
+    if (eventId) {
+      const event = await this.prisma.calendarEvent.findUnique({ where: { id: eventId } });
+      if (!event) {
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Событие не найдено' });
+      }
+      await this.checkEventAccess(userId, event);
+    }
+
+    const membership = await this.prisma.coupleMember.findFirst({ where: { userId } });
+    const coupleId = membership?.coupleId ?? null;
+
+    const existing = await this.prisma.dayBackground.findFirst({
+      where: {
+        date: day,
+        ...(coupleId ? { coupleId } : { coupleId: null, creatorId: userId }),
+      },
+    });
+    if (existing) this.removeUploadFile(existing.filename);
+
+    const data = {
+      filename: file.filename,
+      originalName: fixMulterOriginalName(file.originalname),
+      mimeType: file.mimetype,
+      size: file.size,
+      eventId: eventId ?? null,
+    };
+
+    const row = existing
+      ? await this.prisma.dayBackground.update({ where: { id: existing.id }, data })
+      : await this.prisma.dayBackground.create({
+          data: { ...data, date: day, coupleId, creatorId: userId },
+        });
+
+    return this.dayBackgroundDto(row);
+  }
+
+  async removeDayBackground(userId: string, id: string) {
+    const row = await this.prisma.dayBackground.findUnique({ where: { id } });
+    if (!row) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Фон дня не найден' });
+    }
+    if (row.creatorId !== userId) {
+      if (!row.coupleId) {
+        throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Нет доступа' });
+      }
+      const membership = await this.prisma.coupleMember.findFirst({
+        where: { userId, coupleId: row.coupleId },
+      });
+      if (!membership) {
+        throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Нет доступа' });
+      }
+    }
+    this.removeUploadFile(row.filename);
+    await this.prisma.dayBackground.delete({ where: { id } });
+  }
+
+  private dayBackgroundDto(r: {
+    id: string;
+    date: Date;
+    filename: string;
+    originalName: string;
+    mimeType: string;
+    size: number;
+    createdAt: Date;
+  }) {
+    return {
+      id: r.id,
+      date: r.date.toISOString().slice(0, 10),
+      url: `/uploads/${r.filename}`,
+      originalName: fixMulterOriginalName(r.originalName),
+      mimeType: r.mimeType,
+      size: r.size,
+      createdAt: r.createdAt.toISOString(),
+    };
   }
 
   async listTasksInRange(userId: string, from: string, to: string) {

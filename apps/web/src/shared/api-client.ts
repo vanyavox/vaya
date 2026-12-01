@@ -117,9 +117,12 @@ class ApiClient {
     return this.request<T>(path, { method: 'DELETE' });
   }
 
-  async upload<T>(path: string, file: File): Promise<T> {
+  async upload<T>(path: string, file: File, fields?: Record<string, string>): Promise<T> {
     const formData = new FormData();
     formData.append('file', file);
+    if (fields) {
+      for (const [key, value] of Object.entries(fields)) formData.append(key, value);
+    }
     const token = this.getToken();
     const res = await fetch(`${API_BASE}${path}`, {
       method: 'POST',

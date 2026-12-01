@@ -88,6 +88,7 @@ model User {
   reservedWishes Wish[]           @relation("WishReserver")
   createdBooks  Book[]
   readBooks     Book[]           @relation("BookReaders")
+  dayBackgrounds DayBackground[]
 
   @@map("users")
 }
@@ -102,6 +103,7 @@ model Couple {
   events     CalendarEvent[]
   tasks      Task[]
   books      Book[]
+  dayBackgrounds DayBackground[]
 
   @@map("couples")
 }
@@ -209,6 +211,7 @@ model CalendarEvent {
   creator               User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   couple                Couple?   @relation(fields: [coupleId], references: [id], onDelete: Cascade)
   attachments           EventAttachment[]
+  dayBackgrounds        DayBackground[]
 
   @@index([coupleId, startsAt])
   @@index([creatorId, startsAt])
@@ -230,6 +233,28 @@ model EventAttachment {
 
   @@index([eventId])
   @@map("event_attachments")
+}
+
+model DayBackground {
+  id           String   @id @default(uuid())
+  coupleId     String?
+  creatorId    String
+  eventId      String?
+  date         DateTime @db.Date
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  couple       Couple?  @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  creator      User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  event        CalendarEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([coupleId, date])
+  @@unique([creatorId, date])
+  @@index([eventId])
+  @@map("day_backgrounds")
 }
 
 model Task {

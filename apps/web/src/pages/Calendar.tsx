@@ -196,6 +196,33 @@ function localDayKey(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+// Day keys covered by an event — mirrors eventTouchesDay: an event ending
+// exactly at midnight does not spill into that day.
+function eventDaySpan(startsAt: string | Date, endsAt: string | Date) {
+  const s = new Date(startsAt);
+  const e = new Date(endsAt);
+  const last = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+  if (e.getTime() <= last.getTime()) last.setDate(last.getDate() - 1);
+  if (last.getTime() < new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime()) {
+    last.setTime(new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime());
+  }
+  const startKey = localDayKey(s.getFullYear(), s.getMonth(), s.getDate());
+  const endKey = localDayKey(last.getFullYear(), last.getMonth(), last.getDate());
+  const next = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+  const first = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  const days = Math.round((last.getTime() - first.getTime()) / 86_400_000) + 1;
+  return {
+    startKey,
+    endKey,
+    toKey: localDayKey(next.getFullYear(), next.getMonth(), next.getDate()),
+    days,
+  };
+}
+
+function dayBgHint(days: number) {
+  return `PNG, JPEG или WebP · до 10 МБ${days > 1 ? ` · на все дни (${days})` : ''}`;
+}
+
 const DAY_BG_MAX_SIZE = 10 * 1024 * 1024;
 const DAY_BG_ACCEPT = 'image/png,image/jpeg,image/webp';
 
@@ -286,10 +313,21 @@ export function Calendar() {
       ),
   });
 
-  const bgFromKey = localDayKey(year, month, 1);
+  // Month ∪ current week — multi-day events may spill across the month edge
+  const bgFromKey = (() => {
+    const monthKey = localDayKey(year, month, 1);
+    const weekKey = localDayKey(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+    return weekKey < monthKey ? weekKey : monthKey;
+  })();
   const bgToKey = (() => {
     const next = new Date(year, month + 1, 1);
-    return localDayKey(next.getFullYear(), next.getMonth(), 1);
+    const monthKey = localDayKey(next.getFullYear(), next.getMonth(), next.getDate());
+    const weekKey = localDayKey(
+      weekEndExcl.getFullYear(),
+      weekEndExcl.getMonth(),
+      weekEndExcl.getDate(),
+    );
+    return weekKey > monthKey ? weekKey : monthKey;
   })();
 
   const { data: dayBackgrounds } = useQuery({
@@ -298,26 +336,19 @@ export function Calendar() {
       api.get<any[]>(`/calendar/day-backgrounds?from=${bgFromKey}&to=${bgToKey}`),
   });
 
-  // Day background of the edited event's start date (replace/delete in the edit form)
-  const editDayBgKey = (() => {
-    if (!draft) return null;
-    const d = new Date(draft.startsAt);
-    return localDayKey(d.getFullYear(), d.getMonth(), d.getDate());
-  })();
-  const editDayBgToKey = (() => {
-    if (!draft) return null;
-    const d = new Date(draft.startsAt);
-    const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-    return localDayKey(n.getFullYear(), n.getMonth(), n.getDate());
-  })();
+  // Day backgrounds of the edited event's span (replace/delete in the edit form)
+  const editDaySpan = draft ? eventDaySpan(draft.startsAt, draft.endsAt) : null;
 
   const { data: editDayBgList } = useQuery({
-    enabled: !!editDayBgKey && !!editDayBgToKey,
-    queryKey: ['day-backgrounds', 'edit', editDayBgKey],
+    enabled: !!editDaySpan,
+    queryKey: ['day-backgrounds', 'edit', editDaySpan?.startKey, editDaySpan?.toKey],
     queryFn: () =>
-      api.get<any[]>(`/calendar/day-backgrounds?from=${editDayBgKey}&to=${editDayBgToKey}`),
+      api.get<any[]>(
+        `/calendar/day-backgrounds?from=${editDaySpan!.startKey}&to=${editDaySpan!.toKey}`,
+      ),
   });
-  const editDayBg = editDayBgList?.[0] ?? null;
+  const editDayBg =
+    editDayBgList?.find((b: any) => b.date === editDaySpan?.startKey) ?? editDayBgList?.[0] ?? null;
 
   const selected = selectedId
     ? events?.find((e: any) => e.id === selectedId) ?? null
@@ -454,14 +485,15 @@ export function Calendar() {
   };
 
   const handleReplaceDayBg = async (file: File) => {
-    if (!selected || !editDayBgKey) return;
+    if (!selected || !editDaySpan) return;
     if (file.size > DAY_BG_MAX_SIZE) {
       toast('Картинка больше 10 МБ');
       return;
     }
     try {
       await api.upload('/calendar/day-backgrounds', file, {
-        date: editDayBgKey,
+        date: editDaySpan.startKey,
+        endDate: editDaySpan.endKey,
         eventId: selected.id,
       });
       queryClient.invalidateQueries({ queryKey: ['day-backgrounds'] });
@@ -471,16 +503,18 @@ export function Calendar() {
   };
 
   const handleDeleteDayBg = async () => {
-    if (!editDayBg) return;
+    if (!editDayBg || !editDaySpan) return;
     const ok = await confirm({
       title: 'Удалить фон дня?',
-      message: 'Картинка будет убрана с этого дня.',
+      message: 'Картинка будет убрана со всех дней события.',
       confirmLabel: 'Удалить',
       danger: true,
     });
     if (!ok) return;
     try {
-      await api.delete(`/calendar/day-backgrounds/${editDayBg.id}`);
+      await api.delete(
+        `/calendar/day-backgrounds?from=${editDaySpan.startKey}&to=${editDaySpan.toKey}`,
+      );
       queryClient.invalidateQueries({ queryKey: ['day-backgrounds'] });
     } catch (err: any) {
       toast(err.message ?? 'Не удалось удалить фон дня');
@@ -507,11 +541,11 @@ export function Calendar() {
         await api.upload(`/calendar/events/${created.id}/attachments`, file);
       }
       if (dayBgFile) {
-        const start = new Date(eventStart);
-        const dateKey = localDayKey(start.getFullYear(), start.getMonth(), start.getDate());
+        const span = eventDaySpan(eventStart, eventEnd);
         try {
           await api.upload('/calendar/day-backgrounds', dayBgFile, {
-            date: dateKey,
+            date: span.startKey,
+            endDate: span.endKey,
             eventId: created.id,
           });
         } catch (err: any) {
@@ -557,10 +591,9 @@ export function Calendar() {
     tasksByDay.get(d)!.push(t);
   });
 
-  const bgByDay = new Map<number, any>();
+  const bgByDay = new Map<string, any>();
   dayBackgrounds?.forEach((b: any) => {
-    const d = Number(b.date.slice(8, 10));
-    if (d) bgByDay.set(d, b);
+    bgByDay.set(b.date, b);
   });
 
   const multiDayEvents = (events ?? []).filter(isMultiDayEvent);
@@ -859,7 +892,7 @@ export function Calendar() {
                   />
                 </label>
               )}
-              <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ</div>
+              <div className="text-xs theme-muted mt-1">{dayBgHint(editDaySpan?.days ?? 1)}</div>
             </div>
             <div>
               <div className="text-sm font-medium mb-1">Файлы</div>
@@ -1084,6 +1117,7 @@ export function Calendar() {
                 >
                   {week.map((day, i) => {
                     const dayTasks = day ? tasksByDay.get(day) ?? [] : [];
+                    const dayBg = day ? bgByDay.get(localDayKey(year, month, day)) : undefined;
                     const isToday =
                       day === now.getDate() &&
                       month === now.getMonth() &&
@@ -1103,11 +1137,11 @@ export function Calendar() {
                           day ? 'cursor-pointer' : 'theme-hover'
                         }`}
                       >
-                        {day && bgByDay.get(day) && (
+                        {dayBg && (
                           <>
                             <div
                               className="absolute inset-0 bg-cover bg-center"
-                              style={{ backgroundImage: `url(${bgByDay.get(day).url})` }}
+                              style={{ backgroundImage: `url(${dayBg.url})` }}
                             />
                             <div className="absolute inset-0 bg-black/30" />
                           </>
@@ -1122,7 +1156,7 @@ export function Calendar() {
                                     ? 'day-num-selected'
                                     : ''
                               } ${
-                                !isToday && !isSelectedDay && bgByDay.get(day)
+                                !isToday && !isSelectedDay && dayBg
                                   ? 'bg-white/85 text-neutral-900 font-medium'
                                   : ''
                               }`}
@@ -1250,7 +1284,7 @@ export function Calendar() {
                     const y = d.getFullYear();
                     const m = d.getMonth();
                     const day = d.getDate();
-                    const bg = m === month && y === year ? bgByDay.get(day) : undefined;
+                    const bg = bgByDay.get(localDayKey(y, m, day));
                     return (
                       <div
                         key={d.toISOString()}
@@ -1454,7 +1488,9 @@ export function Calendar() {
                 />
               </label>
             )}
-            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ</div>
+            <div className="text-xs theme-muted mt-1">
+              {dayBgHint(eventDaySpan(eventStart, eventEnd).days)}
+            </div>
           </div>
           <div>
             <div className="text-sm font-medium mb-1">Файлы</div>
@@ -1584,7 +1620,9 @@ export function Calendar() {
                 />
               </label>
             )}
-            <div className="text-xs theme-muted mt-1">PNG, JPEG или WebP · до 10 МБ</div>
+            <div className="text-xs theme-muted mt-1">
+              {dayBgHint(eventDaySpan(eventStart, eventEnd).days)}
+            </div>
           </div>
           <div>
             <div className="text-sm font-medium mb-1">Файлы</div>

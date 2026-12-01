@@ -201,10 +201,10 @@ export class CalendarService {
       this.removeUploadFile(att.filename);
     }
     const dayBackgrounds = await this.prisma.dayBackground.findMany({ where: { eventId: id } });
-    for (const bg of dayBackgrounds) {
-      this.removeUploadFile(bg.filename);
-    }
     await this.prisma.calendarEvent.delete({ where: { id } });
+    // Day backgrounds cascade-delete with the event; free files only when
+    // no remaining row references them (a range set shares one file).
+    await this.cleanupUnreferencedFiles(dayBackgrounds.map((bg) => bg.filename));
   }
 
   // ─── Attachments ───────────────────────────────────────────────────────────
@@ -283,11 +283,29 @@ export class CalendarService {
     dateStr: string,
     file: Express.Multer.File,
     eventId?: string,
+    endDateStr?: string,
   ) {
     if (!file) {
       throw new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Файл обязателен' });
     }
-    const day = parseDayKey(dateStr);
+    const start = parseDayKey(dateStr);
+    const end = endDateStr ? parseDayKey(endDateStr) : start;
+    if (end.getTime() < start.getTime()) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Конец диапазона раньше начала',
+      });
+    }
+    const days: Date[] = [];
+    for (const d = new Date(start); d.getTime() <= end.getTime(); d.setUTCDate(d.getUTCDate() + 1)) {
+      days.push(new Date(d));
+    }
+    if (days.length > 366) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Слишком длинный диапазон фонов (максимум 366 дней)',
+      });
+    }
 
     if (eventId) {
       const event = await this.prisma.calendarEvent.findUnique({ where: { id: eventId } });
@@ -300,13 +318,12 @@ export class CalendarService {
     const membership = await this.prisma.coupleMember.findFirst({ where: { userId } });
     const coupleId = membership?.coupleId ?? null;
 
-    const existing = await this.prisma.dayBackground.findFirst({
+    const existing = await this.prisma.dayBackground.findMany({
       where: {
-        date: day,
+        date: { in: days },
         ...(coupleId ? { coupleId } : { coupleId: null, creatorId: userId }),
       },
     });
-    if (existing) this.removeUploadFile(existing.filename);
 
     const data = {
       filename: file.filename,
@@ -316,13 +333,23 @@ export class CalendarService {
       eventId: eventId ?? null,
     };
 
-    const row = existing
-      ? await this.prisma.dayBackground.update({ where: { id: existing.id }, data })
-      : await this.prisma.dayBackground.create({
-          data: { ...data, date: day, coupleId, creatorId: userId },
-        });
+    const rows = [];
+    for (const day of days) {
+      const prev = existing.find((r) => r.date.getTime() === day.getTime());
+      rows.push(
+        prev
+          ? await this.prisma.dayBackground.update({ where: { id: prev.id }, data })
+          : await this.prisma.dayBackground.create({
+              data: { ...data, date: day, coupleId, creatorId: userId },
+            }),
+      );
+    }
 
-    return this.dayBackgroundDto(row);
+    // Rows of one set share a single uploaded file — drop replaced files only
+    // when no row references them anymore.
+    await this.cleanupUnreferencedFiles(existing.map((r) => r.filename));
+
+    return rows.map((r) => this.dayBackgroundDto(r));
   }
 
   async removeDayBackground(userId: string, id: string) {
@@ -341,8 +368,39 @@ export class CalendarService {
         throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Нет доступа' });
       }
     }
-    this.removeUploadFile(row.filename);
     await this.prisma.dayBackground.delete({ where: { id } });
+    await this.cleanupUnreferencedFiles([row.filename]);
+  }
+
+  async removeDayBackgroundsInRange(userId: string, fromStr: string, toStr: string) {
+    const from = parseDayKey(fromStr);
+    const to = parseDayKey(toStr);
+    if (to.getTime() <= from.getTime()) {
+      throw new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Пустой диапазон дат' });
+    }
+    const membership = await this.prisma.coupleMember.findFirst({ where: { userId } });
+    const rows = await this.prisma.dayBackground.findMany({
+      where: {
+        date: { gte: from, lt: to },
+        OR: [
+          { creatorId: userId },
+          ...(membership ? [{ coupleId: membership.coupleId }] : []),
+        ],
+      },
+    });
+    if (!rows.length) return;
+    await this.prisma.dayBackground.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+    await this.cleanupUnreferencedFiles(rows.map((r) => r.filename));
+  }
+
+  private async cleanupUnreferencedFiles(filenames: string[]) {
+    for (const filename of new Set(filenames)) {
+      const stillUsed = await this.prisma.dayBackground.findFirst({
+        where: { filename },
+        select: { id: true },
+      });
+      if (!stillUsed) this.removeUploadFile(filename);
+    }
   }
 
   private dayBackgroundDto(r: {

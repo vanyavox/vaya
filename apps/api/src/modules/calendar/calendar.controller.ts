@@ -273,7 +273,10 @@ export class CalendarController {
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Установить фон дня календаря (PNG, JPEG, WebP до 10 МБ)' })
+  @ApiOperation({
+    summary:
+      'Установить фон дня календаря (PNG, JPEG, WebP до 10 МБ); endDate — последний день диапазона',
+  })
   @UseInterceptors(
     FileInterceptor('file', {
       storage: attachmentStorage,
@@ -284,10 +287,24 @@ export class CalendarController {
   setDayBackground(
     @CurrentUser() user: CurrentUserPayload,
     @Body('date') date: string,
+    @Body('endDate') endDate: string | undefined,
     @Body('eventId') eventId: string | undefined,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    return this.calendarService.setDayBackground(user.id, date, file, eventId);
+    return this.calendarService.setDayBackground(user.id, date, file, eventId, endDate);
+  }
+
+  @Delete('calendar/day-backgrounds')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Убрать фоны дней календаря в диапазоне дат (to не включительно)' })
+  removeDayBackgroundsInRange(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    return this.calendarService.removeDayBackgroundsInRange(user.id, from, to);
   }
 
   @Delete('calendar/day-backgrounds/:id')

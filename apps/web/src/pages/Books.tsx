@@ -493,7 +493,7 @@ export function Books() {
             setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
             setPage(1);
           }}
-          className="btn-secondary text-base sm:text-sm h-[var(--control-h)] px-3 !py-0 order-1 sm:order-2"
+          className="btn-secondary text-sm h-[var(--control-h)] px-3 !py-0 order-1 sm:order-2"
           title="Сортировка по алфавиту"
         >
           А–Я {sortDir === 'asc' ? '↑' : '↓'}

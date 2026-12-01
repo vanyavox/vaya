@@ -1116,7 +1116,6 @@ export function Calendar() {
                   className="relative border-b theme-border grid grid-cols-7 h-[124px] overflow-hidden"
                 >
                   {week.map((day, i) => {
-                    const dayTasks = day ? tasksByDay.get(day) ?? [] : [];
                     const dayBg = day ? bgByDay.get(localDayKey(year, month, day)) : undefined;
                     const isToday =
                       day === now.getDate() &&
@@ -1147,7 +1146,7 @@ export function Calendar() {
                           </>
                         )}
                         {day && (
-                          <div className="relative flex items-center gap-1.5 h-7">
+                          <div className="relative flex items-center h-7">
                             <div
                               className={`day-num ${
                                 isToday
@@ -1163,17 +1162,6 @@ export function Calendar() {
                             >
                               {day}
                             </div>
-                            {dayTasks.length > 0 && (
-                              <div className="flex gap-1">
-                                {dayTasks.slice(0, 3).map((task: any) => (
-                                  <div
-                                    key={task.id}
-                                    className="w-1.5 h-1.5 rounded-full"
-                                    style={{ backgroundColor: 'var(--k-task-dot)' }}
-                                  />
-                                ))}
-                              </div>
-                            )}
                           </div>
                         )}
                       </div>
